@@ -321,4 +321,12 @@
         <item>Lewy drążek (swobodny)</item>
         <item>Lewy drążek (stały)</item>
     </string-array>
+    <string name="btn_custom_key_add">Własny klawisz +</string>
+    <string name="btn_custom_key_edit">Edytuj klawisz</string>
+    <string name="custom_key_select_first">Najpierw dotknij własnego klawisza.</string>
+    <string name="custom_key_label_hint">puste = nazwa klawisza</string>
+    <string name="custom_key_key">Klawisz</string>
+    <string name="custom_key_label">Etykieta</string>
+    <string name="custom_key_icon">Ikona</string>
+    <string name="custom_key_delete">Usuń</string>
 </resources>

@@ -321,4 +321,12 @@
         <item>Linker Stick (frei)</item>
         <item>Linker Stick (fest)</item>
     </string-array>
+    <string name="btn_custom_key_add">Eigene Taste +</string>
+    <string name="btn_custom_key_edit">Taste bearbeiten</string>
+    <string name="custom_key_select_first">Tippe zuerst eine eigene Taste an.</string>
+    <string name="custom_key_label_hint">leer = Tastenname</string>
+    <string name="custom_key_key">Taste</string>
+    <string name="custom_key_label">Beschriftung</string>
+    <string name="custom_key_icon">Symbol</string>
+    <string name="custom_key_delete">Löschen</string>
 </resources>

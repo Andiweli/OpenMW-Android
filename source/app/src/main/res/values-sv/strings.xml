@@ -321,4 +321,12 @@
         <item>Vänster spak (fri)</item>
         <item>Vänster spak (fast)</item>
     </string-array>
+    <string name="btn_custom_key_add">Egen knapp +</string>
+    <string name="btn_custom_key_edit">Redigera knapp</string>
+    <string name="custom_key_select_first">Tryck först på en av dina egna knappar.</string>
+    <string name="custom_key_label_hint">tomt = tangentens namn</string>
+    <string name="custom_key_key">Tangent</string>
+    <string name="custom_key_label">Etikett</string>
+    <string name="custom_key_icon">Ikon</string>
+    <string name="custom_key_delete">Ta bort</string>
 </resources>

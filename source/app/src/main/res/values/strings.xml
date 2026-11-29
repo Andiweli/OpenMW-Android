@@ -429,4 +429,12 @@ OpenMW by the OpenMW Team since 2008</string>
         <item>free</item>
         <item>fixed</item>
     </string-array>
+    <string name="btn_custom_key_add">Custom key +</string>
+    <string name="btn_custom_key_edit">Edit key</string>
+    <string name="custom_key_select_first">Tap one of your own keys first.</string>
+    <string name="custom_key_label_hint">empty = key name</string>
+    <string name="custom_key_key">Key</string>
+    <string name="custom_key_label">Label</string>
+    <string name="custom_key_icon">Icon</string>
+    <string name="custom_key_delete">Delete</string>
 </resources>

@@ -321,4 +321,12 @@
         <item>Левый стик (свободный)</item>
         <item>Левый стик (фиксированный)</item>
     </string-array>
+    <string name="btn_custom_key_add">Своя кнопка +</string>
+    <string name="btn_custom_key_edit">Изменить кнопку</string>
+    <string name="custom_key_select_first">Сначала коснитесь своей кнопки.</string>
+    <string name="custom_key_label_hint">пусто = имя клавиши</string>
+    <string name="custom_key_key">Клавиша</string>
+    <string name="custom_key_label">Надпись</string>
+    <string name="custom_key_icon">Значок</string>
+    <string name="custom_key_delete">Удалить</string>
 </resources>

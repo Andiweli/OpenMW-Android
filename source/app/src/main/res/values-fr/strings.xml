@@ -321,4 +321,12 @@
         <item>Stick gauche (libre)</item>
         <item>Stick gauche (fixe)</item>
     </string-array>
+    <string name="btn_custom_key_add">Touche perso +</string>
+    <string name="btn_custom_key_edit">Modifier la touche</string>
+    <string name="custom_key_select_first">Touchez d\'abord une de vos touches.</string>
+    <string name="custom_key_label_hint">vide = nom de la touche</string>
+    <string name="custom_key_key">Touche</string>
+    <string name="custom_key_label">Libellé</string>
+    <string name="custom_key_icon">Icône</string>
+    <string name="custom_key_delete">Supprimer</string>
 </resources>

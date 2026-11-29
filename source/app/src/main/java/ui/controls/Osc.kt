@@ -302,6 +302,43 @@ class OscJoystickRight(
 
 }
 
+/**
+ * A button added by the player in the layout editor: holds [CustomKeys.CustomKey.keyCode]
+ * down while touched. Shows its icon, or its label on a round button.
+ */
+class OscKeyButton(val key: CustomKeys.CustomKey) :
+    OscElement(key.id, "", OscVisibility.NORMAL, VIRTUAL_SCREEN_WIDTH / 2 - CONTROL_DEFAULT_SIZE / 2, 120) {
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun makeView(ctx: Context) {
+        val icon = CustomKeys.iconRes(key.icon)
+        val v: View = if (icon != null) {
+            ImageView(ctx).apply {
+                setImageResource(icon)
+                scaleType = ImageView.ScaleType.FIT_XY
+            }
+        } else {
+            android.widget.TextView(ctx).apply {
+                text = key.label.ifBlank { CustomKeys.keyName(key.keyCode) }
+                setTextColor(Color.WHITE)
+                gravity = android.view.Gravity.CENTER
+                maxLines = 1
+                androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                    this, 8, 28, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                setPadding(6, 6, 6, 6)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(0x66000000)
+                    setStroke(4, Color.LTGRAY)
+                }
+            }
+        }
+        v.setOnTouchListener(ButtonTouchListener(key.keyCode, false))
+        v.tag = this
+        view = v
+    }
+}
+
 open class OscHiddenButton(
     uniqueId: String,
     visibility: OscVisibility,
@@ -467,8 +504,43 @@ class Osc {
         elements.addAll(topButtons)
     }
 
+    private val keyButtons = arrayListOf<OscKeyButton>()
+
+    /** Adds the player's own buttons, once, from the settings. */
+    private fun loadKeyButtons(ctx: Context) {
+        if (keyButtons.isNotEmpty())
+            return
+        CustomKeys.load(PreferenceManager.getDefaultSharedPreferences(ctx)).forEach {
+            val button = OscKeyButton(it)
+            keyButtons += button
+            elements.add(button)
+        }
+    }
+
+    /** Places a new or changed own button in the layout editor. */
+    fun addKeyButton(target: RelativeLayout, listener: View.OnTouchListener, key: CustomKeys.CustomKey): OscKeyButton {
+        removeKeyButton(target, key.id, forget = false)
+        val button = OscKeyButton(key)
+        keyButtons += button
+        elements.add(button)
+        button.placeConfigurable(target, listener)
+        button.loadPrefs(target.context)
+        return button
+    }
+
+    /** Takes an own button out of the layout editor; [forget] also drops its position. */
+    fun removeKeyButton(target: RelativeLayout, id: String, forget: Boolean) {
+        val button = keyButtons.firstOrNull { it.uniqueId == id } ?: return
+        button.view?.let { target.removeView(it) }
+        if (forget)
+            button.resetPrefs(target.context)
+        keyButtons.remove(button)
+        elements.remove(button)
+    }
+
     fun placeElements(target: RelativeLayout) {
         val prefs = PreferenceManager.getDefaultSharedPreferences(target.context)
+        loadKeyButtons(target.context)
         val showQp = prefs.getBoolean("pref_show_qp", false)
         val showFn = prefs.getBoolean("pref_show_fn", false)
         val alwaysShowTop = prefs.getBoolean("pref_always_show_top_bar", false)
@@ -551,6 +623,7 @@ class Osc {
     }
 
     fun placeConfigurableElements(target: RelativeLayout, listener: View.OnTouchListener) {
+        loadKeyButtons(target.context)
         for (element in elements) {
             element.placeConfigurable(target, listener)
             element.loadPrefs(target.context)
