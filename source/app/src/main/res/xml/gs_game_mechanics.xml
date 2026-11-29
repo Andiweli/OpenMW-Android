@@ -6,7 +6,7 @@
         <CheckBoxPreference android:key="gs_always_allow_stealing_from_knocked_out_actors" android:title="@string/gs_always_allow_stealing_from_knocked_out_actors_title" android:summary="@string/gs_always_allow_stealing_from_knocked_out_actors_summary" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/l10n_gs_game_mechanics_movement_combat_title">
-        <CheckBoxPreference android:key="gs_toggle_sneak" android:title="@string/gs_toggle_sneak_title" android:defaultValue="true" android:summary="@string/gs_toggle_sneak_summary" />
+        <CheckBoxPreference android:key="gs_toggle_sneak" android:title="@string/gs_toggle_sneak_title" android:defaultValue="false" android:summary="@string/gs_toggle_sneak_summary" />
         <CheckBoxPreference android:key="gs_swim_upward_correction" android:title="@string/gs_swim_upward_correction_title" android:summary="@string/gs_swim_upward_correction_summary" />
         <CheckBoxPreference android:key="gs_uncapped_damage_fatigue" android:title="@string/gs_uncapped_damage_fatigue_title" android:summary="@string/gs_uncapped_damage_fatigue_summary" />
         <CheckBoxPreference android:key="gs_only_weapon_bs" android:title="@string/gs_only_weapon_bs_title" android:summary="@string/gs_only_weapon_bs_summary" />

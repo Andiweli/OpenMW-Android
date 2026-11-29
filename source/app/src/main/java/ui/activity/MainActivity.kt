@@ -782,6 +782,17 @@ class MainActivity : AppCompatActivity() {
                     append("content=${HandheldController.CONTENT_FILE}\n")
                 }
 
+                // Settings OpenMW 0.51 keeps in Lua storage, e.g. "Toggle sneak".
+                val luaSettings = LuaSettingsController.install(
+                    this@MainActivity,
+                    toggleSneak = PreferenceManager.getDefaultSharedPreferences(this@MainActivity)
+                        .getBoolean("gs_toggle_sneak", false)
+                )
+                if (luaSettings != null) {
+                    append("data=\"${luaSettings.absolutePath}\"\n")
+                    append("content=${LuaSettingsController.CONTENT_FILE}\n")
+                }
+
                 // Adds Settings > Scripts > Cheats in-game when enabled in the launcher.
                 val cheatsEnabled = PreferenceManager.getDefaultSharedPreferences(this@MainActivity)
                     .getBoolean(CheatsController.PREF_ENABLED, false)
@@ -2526,7 +2537,7 @@ class MainActivity : AppCompatActivity() {
                         "companion h" to "0.375",
 
 			// Game Mechanics
-                        "toggle sneak" to if(prefs.getBoolean("gs_toggle_sneak", true)) "true" else "false",
+                        // "toggle sneak" moved to Lua settings in 0.51: see LuaSettingsController.
                         "uncapped damage fatigue" to if(prefs.getBoolean("gs_uncapped_damage_fatigue", false)) "true" else "false",
                         "rebalance soul gem values" to if(prefs.getBoolean("gs_soulgem_values_rebalance", false)) "true" else "false",
                         "followers attack on sight" to if(prefs.getBoolean("gs_followers_defend_immediately", false)) "true" else "false",
