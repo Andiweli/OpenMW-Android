@@ -437,4 +437,5 @@ OpenMW by the OpenMW Team since 2008</string>
     <string name="custom_key_label">Label</string>
     <string name="custom_key_icon">Icon</string>
     <string name="custom_key_delete">Delete</string>
+    <string name="custom_key_menus">Show in menus (e.g. to bind it in mod settings)</string>
 </resources>

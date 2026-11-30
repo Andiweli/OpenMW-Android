@@ -329,4 +329,5 @@
     <string name="custom_key_label">Beschriftung</string>
     <string name="custom_key_icon">Symbol</string>
     <string name="custom_key_delete">Löschen</string>
+    <string name="custom_key_menus">In Menüs zeigen (z. B. zum Belegen in Mod-Einstellungen)</string>
 </resources>

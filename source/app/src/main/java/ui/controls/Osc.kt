@@ -307,7 +307,8 @@ class OscJoystickRight(
  * down while touched. Shows its icon, or its label on a round button.
  */
 class OscKeyButton(val key: CustomKeys.CustomKey) :
-    OscElement(key.id, "", OscVisibility.NORMAL, VIRTUAL_SCREEN_WIDTH / 2 - CONTROL_DEFAULT_SIZE / 2, 120) {
+    OscElement(key.id, "", if (key.menus) OscVisibility.ESSENTIAL else OscVisibility.NORMAL,
+        VIRTUAL_SCREEN_WIDTH / 2 - CONTROL_DEFAULT_SIZE / 2, 120) {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun makeView(ctx: Context) {
@@ -607,8 +608,10 @@ class Osc {
             setVisibility(OscVisibility.NULL.v)
             // In mouse mode (also the "Touch" mouse mode while a menu is open) the
             // pause button stays, so the menu can be closed again with it.
-            if (!keyboardVisible)
+            if (!keyboardVisible) {
                 pauseButton.view?.visibility = View.VISIBLE
+                keyButtons.filter { it.key.menus }.forEach { it.view?.visibility = View.VISIBLE }
+            }
         } else {
             if (SDLActivity.isMouseShown() == 0)
                 setVisibility(OscVisibility.ESSENTIAL.v or OscVisibility.NORMAL.v)

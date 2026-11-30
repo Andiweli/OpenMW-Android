@@ -329,4 +329,5 @@
     <string name="custom_key_label">Libellé</string>
     <string name="custom_key_icon">Icône</string>
     <string name="custom_key_delete">Supprimer</string>
+    <string name="custom_key_menus">Afficher dans les menus (p. ex. pour l\'assigner dans les réglages d\'un mod)</string>
 </resources>

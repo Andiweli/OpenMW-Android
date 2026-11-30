@@ -19,6 +19,7 @@
 
 package ui.controls
 
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -35,6 +36,7 @@ class OskTouchListener(val btn: OskButton): View.OnTouchListener {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> btn.pressed()
             MotionEvent.ACTION_UP -> btn.released()
+            MotionEvent.ACTION_CANCEL -> btn.released()
         }
 
         return true
@@ -146,12 +148,43 @@ class OskSimpleButton(val key: Char, val shiftKey: Char, positionX: Int, positio
     private val shiftKeyStr = shiftKey.toString()
     private var curKeyStr = keyStr
 
+    // The key that types [key] on a US keyboard, for key presses outside text fields.
+    private val keyCode: Int = keyCodeFor(key)
+    private var keyDown = false
+
+    override fun pressed() {
+        // Outside a text field (e.g. while binding a hotkey in a mod's settings,
+        // or in game) the button is a real key: down while pressed.
+        if (!SDLActivity.isGameTextInput() && keyCode != KeyEvent.KEYCODE_UNKNOWN) {
+            SDLActivity.onNativeKeyDown(keyCode)
+            keyDown = true
+        }
+    }
+
     override fun released() {
+        if (keyDown) {
+            SDLActivity.onNativeKeyUp(keyCode)
+            keyDown = false
+            return
+        }
         // Printable characters belong to SDL's text-input path. Do not also
         // synthesize hardware key down/up events: with an active gamepad those
         // events can participate in controller/keyboard GUI navigation and
         // interfere with the EditBox that owns text input.
         SDLActivity.nativeCommitText(curKeyStr, 0)
+    }
+
+    private companion object {
+        private val keyMap: KeyCharacterMap? by lazy {
+            try { KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD) } catch (e: Exception) { null }
+        }
+
+        fun keyCodeFor(c: Char): Int {
+            val events = keyMap?.getEvents(charArrayOf(c)) ?: return KeyEvent.KEYCODE_UNKNOWN
+            return events.firstOrNull {
+                it.action == KeyEvent.ACTION_DOWN && !KeyEvent.isModifierKey(it.keyCode)
+            }?.keyCode ?: KeyEvent.KEYCODE_UNKNOWN
+        }
     }
 
     fun shift(on: Boolean) {
@@ -178,12 +211,23 @@ class OskShift(val buttons: ArrayList<OskSimpleButton>, positionX: Int, position
     override fun pressed() {
         for (btn in buttons)
             btn.shift(true)
+        // Outside a text field Shift is a real key too, e.g. to bind it.
+        if (!SDLActivity.isGameTextInput()) {
+            SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_SHIFT_LEFT)
+            keyDown = true
+        }
     }
 
     override fun released() {
         for (btn in buttons)
             btn.shift(false)
+        if (keyDown) {
+            SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT)
+            keyDown = false
+        }
     }
+
+    private var keyDown = false
 }
 class OskCaps(val buttons: ArrayList<OskSimpleButton>, positionX: Int, positionY: Int, sizeW: Int, sizeH: Int):
         OskButton("", positionX, positionY, sizeW, sizeH, R.string.osk_caps_lock) {

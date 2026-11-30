@@ -32,6 +32,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.ArrayAdapter
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -214,6 +215,12 @@ class ConfigureControls : Activity() {
         }
         mark()
 
+        val menusBox = CheckBox(this).apply {
+            setText(R.string.custom_key_menus)
+            isChecked = key.menus
+            setPadding(paddingLeft, dp(10), paddingRight, dp(4))
+        }
+
         fun caption(id: Int) = TextView(this).apply {
             setText(id)
             setPadding(0, dp(10), 0, dp(2))
@@ -227,6 +234,7 @@ class ConfigureControls : Activity() {
             addView(labelInput)
             addView(caption(R.string.custom_key_icon))
             addView(HorizontalScrollView(this@ConfigureControls).apply { addView(iconRow) })
+            addView(menusBox)
         }
 
         val dialog = AlertDialog.Builder(this, R.style.LauncherDialog)
@@ -237,7 +245,8 @@ class ConfigureControls : Activity() {
                 val changed = key.copy(
                     keyCode = CustomKeys.KEYS[keySpinner.selectedItemPosition].first,
                     label = labelInput.text.toString().trim(),
-                    icon = icon
+                    icon = icon,
+                    menus = menusBox.isChecked
                 )
                 val keys = CustomKeys.load(prefs).filterNot { it.id == key.id } + changed
                 CustomKeys.save(prefs, keys)

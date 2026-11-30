@@ -1191,6 +1191,11 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         }
     }
 
+    /** True while the game has a text field focused (SDL text input is on). */
+    public static boolean isGameTextInput() {
+        return mGameTextInput;
+    }
+
     /**
      * Show the Android IME above a text line. Select and the on-screen keyboard
      * button call this. An edit box taking focus does not.

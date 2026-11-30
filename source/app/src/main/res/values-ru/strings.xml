@@ -329,4 +329,5 @@
     <string name="custom_key_label">Надпись</string>
     <string name="custom_key_icon">Значок</string>
     <string name="custom_key_delete">Удалить</string>
+    <string name="custom_key_menus">Показывать в меню (например, для назначения в настройках мода)</string>
 </resources>

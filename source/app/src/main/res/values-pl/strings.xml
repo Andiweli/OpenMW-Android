@@ -329,4 +329,5 @@
     <string name="custom_key_label">Etykieta</string>
     <string name="custom_key_icon">Ikona</string>
     <string name="custom_key_delete">Usuń</string>
+    <string name="custom_key_menus">Pokazuj w menu (np. do przypisania w ustawieniach moda)</string>
 </resources>

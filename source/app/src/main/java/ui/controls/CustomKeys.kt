@@ -38,7 +38,9 @@ object CustomKeys {
         /** Shown on the button when no icon is chosen. */
         val label: String,
         /** One of [ICONS], or "" for the label. */
-        val icon: String
+        val icon: String,
+        /** Also shown while a menu is open, e.g. to bind the key in a mod's settings. */
+        val menus: Boolean = false
     )
 
     /** The keys offered in the editor, with the name shown for them. */
@@ -120,7 +122,7 @@ object CustomKeys {
                 if (id.isEmpty() || keyCode < 0)
                     null
                 else
-                    CustomKey(id, keyCode, item.optString("label"), item.optString("icon"))
+                    CustomKey(id, keyCode, item.optString("label"), item.optString("icon"), item.optBoolean("menus", false))
             }
         } catch (e: Exception) {
             emptyList()
@@ -134,7 +136,8 @@ object CustomKeys {
                 .put("id", it.id)
                 .put("key", it.keyCode)
                 .put("label", it.label)
-                .put("icon", it.icon))
+                .put("icon", it.icon)
+                .put("menus", it.menus))
         }
         prefs.edit().putString(PREF, array.toString()).apply()
     }
