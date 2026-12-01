@@ -330,4 +330,11 @@
     <string name="custom_key_icon">Ikona</string>
     <string name="custom_key_delete">Usuń</string>
     <string name="custom_key_menus">Pokazuj w menu (np. do przypisania w ustawieniach moda)</string>
+    <string name="gs_best_attack_mode_title">Najlepszy atak według</string>
+    <string name="gs_best_attack_mode_summary">Który atak (cięcie, rąbanie, pchnięcie) jest używany, gdy w opcjach gry włączono najlepszy atak.</string>
+    <string-array name="gs_best_attack_mode_entries">
+        <item>Średnia (OpenMW)</item>
+        <item>Najwyższe obrażenia maksymalne</item>
+        <item>Najwyższe obrażenia minimalne (oryginał)</item>
+    </string-array>
 </resources>

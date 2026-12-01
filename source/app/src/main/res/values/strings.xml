@@ -438,4 +438,16 @@ OpenMW by the OpenMW Team since 2008</string>
     <string name="custom_key_icon">Icon</string>
     <string name="custom_key_delete">Delete</string>
     <string name="custom_key_menus">Show in menus (e.g. to bind it in mod settings)</string>
+    <string name="gs_best_attack_mode_title">Best attack by</string>
+    <string name="gs_best_attack_mode_summary">Which attack (slash, chop, thrust) is used when "Always Use Best Attack" is on in the game options.</string>
+    <string-array name="gs_best_attack_mode_entries">
+        <item>Average (OpenMW)</item>
+        <item>Highest maximum damage</item>
+        <item>Highest minimum damage (original)</item>
+    </string-array>
+    <string-array name="gs_best_attack_mode_values" translatable="false">
+        <item>average</item>
+        <item>max</item>
+        <item>min</item>
+    </string-array>
 </resources>

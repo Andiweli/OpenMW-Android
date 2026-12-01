@@ -330,4 +330,11 @@
     <string name="custom_key_icon">Icône</string>
     <string name="custom_key_delete">Supprimer</string>
     <string name="custom_key_menus">Afficher dans les menus (p. ex. pour l\'assigner dans les réglages d\'un mod)</string>
+    <string name="gs_best_attack_mode_title">Meilleure attaque selon</string>
+    <string name="gs_best_attack_mode_summary">Quelle attaque (taille, estoc, coup) est utilisée lorsque la meilleure attaque est activée dans les options du jeu.</string>
+    <string-array name="gs_best_attack_mode_entries">
+        <item>Moyenne (OpenMW)</item>
+        <item>Dégâts maximum les plus élevés</item>
+        <item>Dégâts minimum les plus élevés (original)</item>
+    </string-array>
 </resources>

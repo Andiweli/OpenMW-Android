@@ -330,4 +330,11 @@
     <string name="custom_key_icon">Ikon</string>
     <string name="custom_key_delete">Ta bort</string>
     <string name="custom_key_menus">Visa i menyer (t.ex. för att tilldela den i en mods inställningar)</string>
+    <string name="gs_best_attack_mode_title">Bästa attack efter</string>
+    <string name="gs_best_attack_mode_summary">Vilken attack (hugg, slag, stöt) som används när bästa attacken är på i spelets inställningar.</string>
+    <string-array name="gs_best_attack_mode_entries">
+        <item>Genomsnitt (OpenMW)</item>
+        <item>Högsta maxskada</item>
+        <item>Högsta minskada (original)</item>
+    </string-array>
 </resources>

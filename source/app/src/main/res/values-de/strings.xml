@@ -330,4 +330,11 @@
     <string name="custom_key_icon">Symbol</string>
     <string name="custom_key_delete">Löschen</string>
     <string name="custom_key_menus">In Menüs zeigen (z. B. zum Belegen in Mod-Einstellungen)</string>
+    <string name="gs_best_attack_mode_title">Beste Attacke nach</string>
+    <string name="gs_best_attack_mode_summary">Welche Angriffsart (Hieb, Schlag, Stoß) gewählt wird, wenn in den Spieloptionen die beste Attacke eingeschaltet ist.</string>
+    <string-array name="gs_best_attack_mode_entries">
+        <item>Durchschnitt (OpenMW)</item>
+        <item>Höchster Maximalschaden</item>
+        <item>Höchster Minimalschaden (Original)</item>
+    </string-array>
 </resources>

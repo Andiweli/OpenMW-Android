@@ -23,6 +23,7 @@ $GraphicsFollowupPatcher = Join-Path $PatchDir 'apply-android-graphics-followup.
 $GraphicsFollowup2Patcher = Join-Path $PatchDir 'apply-android-graphics-followup2.py'
 $GraphicsFollowup3Patcher = Join-Path $PatchDir 'apply-android-graphics-followup3.py'
 $GraphicsFollowup4Patcher = Join-Path $PatchDir 'apply-android-graphics-followup4.py'
+$BestAttackPatcher = Join-Path $PatchDir 'apply-android-best-attack.py'
 
 foreach ($Required in @(
     $CMakeFile,
@@ -35,7 +36,8 @@ foreach ($Required in @(
     $GraphicsFollowupPatcher,
     $GraphicsFollowup2Patcher,
     $GraphicsFollowup3Patcher,
-    $GraphicsFollowup4Patcher
+    $GraphicsFollowup4Patcher,
+    $BestAttackPatcher
 )) {
     if (-not (Test-Path $Required)) {
         throw "Missing OpenMW 0.51 runtime migration file: $Required"
@@ -91,7 +93,8 @@ set(OPENMW_PATCH
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-graphics-followup.py <SOURCE_DIR> &&
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-graphics-followup2.py <SOURCE_DIR> &&
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-graphics-followup3.py <SOURCE_DIR> &&
-        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-graphics-followup4.py <SOURCE_DIR>
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-graphics-followup4.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-best-attack.py <SOURCE_DIR>
 )
 '@
 
@@ -143,7 +146,8 @@ foreach ($Token in @(
     'patches/openmw051-final/apply-android-graphics-followup.py',
     'patches/openmw051-final/apply-android-graphics-followup2.py',
     'patches/openmw051-final/apply-android-graphics-followup3.py',
-    'patches/openmw051-final/apply-android-graphics-followup4.py'
+    'patches/openmw051-final/apply-android-graphics-followup4.py',
+    'patches/openmw051-final/apply-android-best-attack.py'
 )) {
     if (-not $Verify.Contains($Token)) {
         throw "OpenMW 0.51 runtime setup verification failed: missing $Token"

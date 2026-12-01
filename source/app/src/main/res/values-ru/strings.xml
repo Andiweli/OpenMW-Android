@@ -330,4 +330,11 @@
     <string name="custom_key_icon">Значок</string>
     <string name="custom_key_delete">Удалить</string>
     <string name="custom_key_menus">Показывать в меню (например, для назначения в настройках мода)</string>
+    <string name="gs_best_attack_mode_title">Лучший удар по</string>
+    <string name="gs_best_attack_mode_summary">Какой удар (режущий, рубящий, колющий) используется, когда в настройках игры включён лучший удар.</string>
+    <string-array name="gs_best_attack_mode_entries">
+        <item>Среднему (OpenMW)</item>
+        <item>Наибольшему максимальному урону</item>
+        <item>Наибольшему минимальному урону (оригинал)</item>
+    </string-array>
 </resources>

@@ -134,6 +134,8 @@ class GameActivity : SDLActivity() {
 
         Os.setenv("OSG_VERTEX_BUFFER_HINT", "VBO", true)
         Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
+        // What "Always use best attack" compares (engine patch apply-android-best-attack.py).
+        Os.setenv("OPENMW_BEST_ATTACK", prefs!!.getString("gs_best_attack_mode", "average") ?: "average", true)
         //Os.setenv("OSG_NOTIFY_LEVEL", "FATAL", true) //hide osg errors for now, gl4es bug.
         
         val envline: String = PreferenceManager.getDefaultSharedPreferences(this).getString("envLine", "").toString()

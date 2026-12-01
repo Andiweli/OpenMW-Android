@@ -11,6 +11,7 @@
         <CheckBoxPreference android:key="gs_uncapped_damage_fatigue" android:title="@string/gs_uncapped_damage_fatigue_title" android:summary="@string/gs_uncapped_damage_fatigue_summary" />
         <CheckBoxPreference android:key="gs_only_weapon_bs" android:title="@string/gs_only_weapon_bs_title" android:summary="@string/gs_only_weapon_bs_summary" />
         <ListPreference android:key="gs_factor_strength_into_hand-to-hand_combat" android:summary="%s" android:title="@string/gs_factor_strength_into_hand_to_hand_combat_title" android:dialogTitle="@string/gs_factor_strength_into_hand_to_hand_combat_dialogtitle" android:entries="@array/gs_factor_strength_into_hand_to_hand_combat_entries" android:entryValues="@array/gs_factor_strength_into_hand_to_hand_combat_values" android:defaultValue="0" />
+        <ListPreference android:key="gs_best_attack_mode" android:title="@string/gs_best_attack_mode_title" android:dialogTitle="@string/gs_best_attack_mode_title" android:entries="@array/gs_best_attack_mode_entries" android:entryValues="@array/gs_best_attack_mode_values" android:defaultValue="average" android:summary="@string/gs_best_attack_mode_summary" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/l10n_gs_game_mechanics_npc_followers_title">
         <CheckBoxPreference android:key="gs_followers_defend_immediately" android:title="@string/gs_followers_defend_immediately_title" android:summary="@string/gs_followers_defend_immediately_summary" />
