@@ -1,0 +1,13 @@
+Page: "치트"
+PageDescription: "싱글플레이 편의 기능입니다. 사용에 주의하세요."
+
+Group: "골드"
+
+amount: "수량"
+amountDescription: "아래 골드 지급을 켰을 때 추가할 골드 수량입니다."
+
+giveGold: "골드 지급"
+giveGoldDescription: "켜면 지정한 양의 골드를 소지품에 추가한 뒤 자동으로 꺼집니다."
+
+goldAdded: "+{amount} 골드"
+cheatError: "치트: {error}"
