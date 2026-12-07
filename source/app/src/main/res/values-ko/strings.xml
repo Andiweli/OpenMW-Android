@@ -244,8 +244,8 @@
     <string name="launcher_help_github">GitHub 프로젝트</string>
     <string name="launcher_back">‹ 뒤로</string>
     <string name="launcher_hint_back_play">B: 뒤로 · START: 게임 시작</string>
-    <string name="launcher_on">켜기</string>
-    <string name="launcher_off">끄기</string>
+    <string name="launcher_on">켜짐</string>
+    <string name="launcher_off">꺼짐</string>
     <string name="launcher_section_onscreen">화면 버튼 배치</string>
     <string name="launcher_section_areas">설정 영역</string>
     <string name="launcher_gs_game_mechanics_summary">전투, 동료, 세이브</string>
