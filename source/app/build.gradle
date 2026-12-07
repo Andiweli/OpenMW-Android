@@ -328,7 +328,7 @@ tasks.register('verifyOpenMwPayload') {
                 ? extractStringKeys(storageChooserBase.getText('UTF-8'))
                 : ([] as Set)
 
-        ['de', 'fr', 'pl', 'ru', 'sv'].each { locale ->
+        ['de', 'fr', 'pl', 'ru', 'sv', 'ko'].each { locale ->
             def localeDir = file('src/main/res/values-' + locale)
             def localeGeneralFile = new File(localeDir, 'strings.xml')
             def localePreferencesFile = new File(localeDir, 'launcher_preferences.xml')

@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="sc_sd_card">SD 카드</string>
+    <string name="sc_volume_unavailable">사용할 수 없음</string>
+    <string name="sc_volume_read_only">읽기 전용</string>
+    <string name="sc_volume_problem_title">저장소에 접근할 수 없음</string>
+    <string name="sc_volume_not_available_message">\"%1$s\" 저장소가 감지되었지만 현재 연결되지 않았거나 제거되었습니다. 카드를 삽입하거나 Android에서 연결을 완료할 때까지 기다린 후 다시 시도하세요.</string>
+    <string name="sc_volume_no_path_message">\"%1$s\" 저장소가 감지되었지만 이 Android 버전에서는 폴더 경로를 제공하지 않습니다. 카드를 삽입한 상태로 기기를 다시 시작한 후 시도하세요.</string>
+    <string name="sc_volume_not_readable_message">\"%1$s\" 저장소가 감지되었지만 Android에서 OpenMW의 읽기 접근을 허용하지 않습니다. 앱 설정에서 저장소 권한을 확인하세요. 이미 허용했다면 해당 저장소에 직접 접근할 수 없는 기기이므로 게임 파일을 내부 저장소로 복사하세요.</string>
+
+    <string name="app_name">저장소 선택</string>
+    <string name="choose_storage">저장소 선택</string>
+    <string name="choose_external_storage">외부 저장소 선택</string>
+    <string name="external_storage">외부 저장소</string>
+    <string name="usb_storage">USB 저장소</string>
+    <string name="text_freespace">%1$s 남음</string>
+    <string name="toast_threshold_breached">현재 작업에 %1$s의 공간이 부족합니다. 저장 공간을 확보하세요.</string>
+    <string name="toast_not_readable">선택한 저장소에 접근할 수 없습니다.</string>
+</resources>
