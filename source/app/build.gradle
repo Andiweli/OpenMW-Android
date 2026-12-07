@@ -753,6 +753,7 @@ android {
             assets {
                 srcDir "src/main/handheld-assets"
                 srcDir "src/main/cheats-assets"
+                srcDir "src/main/korean-assets"
             }
 
             // Do not merge the generated upstream OMWFX VFS overlay.

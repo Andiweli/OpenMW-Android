@@ -1,0 +1,5 @@
+Music: "OpenMW 음악"
+settingsPageDescription: "OpenMW 음악 설정."
+musicSettings: "음악 구성"
+CombatMusicEnabled: "전투 음악 재생"
+CombatMusicEnabledDescription: "활성화하면 전투 중인 액터가 있을 때 전투 음악으로 전환됩니다."
