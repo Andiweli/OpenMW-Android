@@ -24,6 +24,8 @@ $GraphicsFollowup2Patcher = Join-Path $PatchDir 'apply-android-graphics-followup
 $GraphicsFollowup3Patcher = Join-Path $PatchDir 'apply-android-graphics-followup3.py'
 $GraphicsFollowup4Patcher = Join-Path $PatchDir 'apply-android-graphics-followup4.py'
 $BestAttackPatcher = Join-Path $PatchDir 'apply-android-best-attack.py'
+$Utf8ContentPatcher = Join-Path $PatchDir 'apply-android-utf8-content.py'
+$Utf8ContentHelper = Join-Path $PatchDir 'androidcontentencoding.hpp'
 
 foreach ($Required in @(
     $CMakeFile,
@@ -37,7 +39,9 @@ foreach ($Required in @(
     $GraphicsFollowup2Patcher,
     $GraphicsFollowup3Patcher,
     $GraphicsFollowup4Patcher,
-    $BestAttackPatcher
+    $BestAttackPatcher,
+    $Utf8ContentPatcher,
+    $Utf8ContentHelper
 )) {
     if (-not (Test-Path $Required)) {
         throw "Missing OpenMW 0.51 runtime migration file: $Required"
@@ -94,7 +98,8 @@ set(OPENMW_PATCH
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-graphics-followup2.py <SOURCE_DIR> &&
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-graphics-followup3.py <SOURCE_DIR> &&
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-graphics-followup4.py <SOURCE_DIR> &&
-        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-best-attack.py <SOURCE_DIR>
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-best-attack.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-utf8-content.py <SOURCE_DIR>
 )
 '@
 
@@ -114,7 +119,7 @@ if ($PatchMatches[0].Value.Trim() -ne $WantedPatchBlock.Trim()) {
 Write-Utf8Lf $CMakeFile $CMake
 
 # Patch 1 may already have produced an unpatched 0.51 ExternalProject tree.
-# Refresh OpenMW only if the Patch-2 runtime marker is absent; all third-party
+# Refresh OpenMW when a required native patch marker is absent; all third-party
 # dependency prefixes remain reusable.
 $OpenMwPrefix = Join-Path $ProjectRoot 'buildscripts\build\arm64\openmw-prefix'
 if (Test-Path $OpenMwPrefix) {
@@ -129,7 +134,12 @@ if (Test-Path $OpenMwPrefix) {
         $HasGraphicsFollowup = (Read-Lf $GraphicsMarkerFile).Contains('OPENMW_ANDROID_051_LOGICAL_RENDER_RESOLUTION')
     }
 
-    if (-not $HasPatch2 -or -not $HasGraphicsFollowup) {
+    $Utf8MarkerFile = Join-Path $OpenMwPrefix 'src\openmw\components\esm3\esmreader.cpp'
+    $HasUtf8Content = $false
+    if (Test-Path $Utf8MarkerFile) {
+        $HasUtf8Content = (Read-Lf $Utf8MarkerFile).Contains('OPENMW_ANDROID_051_UTF8_CONTENT')
+    }
+    if (-not $HasPatch2 -or -not $HasGraphicsFollowup -or -not $HasUtf8Content) {
         Remove-Item $OpenMwPrefix -Recurse -Force
         Write-Host 'OpenMW 0.51 runtime: removed stale OpenMW tree so all current native patches are applied cleanly.' -ForegroundColor Yellow
     }
@@ -147,7 +157,8 @@ foreach ($Token in @(
     'patches/openmw051-final/apply-android-graphics-followup2.py',
     'patches/openmw051-final/apply-android-graphics-followup3.py',
     'patches/openmw051-final/apply-android-graphics-followup4.py',
-    'patches/openmw051-final/apply-android-best-attack.py'
+    'patches/openmw051-final/apply-android-best-attack.py',
+    'patches/openmw051-final/apply-android-utf8-content.py'
 )) {
     if (-not $Verify.Contains($Token)) {
         throw "OpenMW 0.51 runtime setup verification failed: missing $Token"
