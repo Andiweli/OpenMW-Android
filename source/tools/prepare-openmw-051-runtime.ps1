@@ -24,6 +24,7 @@ $GraphicsFollowup2Patcher = Join-Path $PatchDir 'apply-android-graphics-followup
 $GraphicsFollowup3Patcher = Join-Path $PatchDir 'apply-android-graphics-followup3.py'
 $GraphicsFollowup4Patcher = Join-Path $PatchDir 'apply-android-graphics-followup4.py'
 $BestAttackPatcher = Join-Path $PatchDir 'apply-android-best-attack.py'
+$VideoSubtitlesPatcher = Join-Path $PatchDir 'apply-android-video-subtitles.py'
 
 foreach ($Required in @(
     $CMakeFile,
@@ -37,7 +38,8 @@ foreach ($Required in @(
     $GraphicsFollowup2Patcher,
     $GraphicsFollowup3Patcher,
     $GraphicsFollowup4Patcher,
-    $BestAttackPatcher
+    $BestAttackPatcher,
+    $VideoSubtitlesPatcher
 )) {
     if (-not (Test-Path $Required)) {
         throw "Missing OpenMW 0.51 runtime migration file: $Required"
@@ -94,7 +96,8 @@ set(OPENMW_PATCH
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-graphics-followup2.py <SOURCE_DIR> &&
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-graphics-followup3.py <SOURCE_DIR> &&
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-graphics-followup4.py <SOURCE_DIR> &&
-        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-best-attack.py <SOURCE_DIR>
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-best-attack.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-video-subtitles.py <SOURCE_DIR>
 )
 '@
 
@@ -129,7 +132,12 @@ if (Test-Path $OpenMwPrefix) {
         $HasGraphicsFollowup = (Read-Lf $GraphicsMarkerFile).Contains('OPENMW_ANDROID_051_LOGICAL_RENDER_RESOLUTION')
     }
 
-    if (-not $HasPatch2 -or -not $HasGraphicsFollowup) {
+    $VideoSubtitlesMarkerFile = Join-Path $OpenMwPrefix 'src\openmw\apps\openmw\mwgui\videowidget.cpp'
+    $HasVideoSubtitles = $false
+    if (Test-Path $VideoSubtitlesMarkerFile) {
+        $HasVideoSubtitles = (Read-Lf $VideoSubtitlesMarkerFile).Contains('OPENMW_ANDROID_051_VIDEO_SUBTITLES')
+    }
+    if (-not $HasPatch2 -or -not $HasGraphicsFollowup -or -not $HasVideoSubtitles) {
         Remove-Item $OpenMwPrefix -Recurse -Force
         Write-Host 'OpenMW 0.51 runtime: removed stale OpenMW tree so all current native patches are applied cleanly.' -ForegroundColor Yellow
     }
@@ -147,7 +155,8 @@ foreach ($Token in @(
     'patches/openmw051-final/apply-android-graphics-followup2.py',
     'patches/openmw051-final/apply-android-graphics-followup3.py',
     'patches/openmw051-final/apply-android-graphics-followup4.py',
-    'patches/openmw051-final/apply-android-best-attack.py'
+    'patches/openmw051-final/apply-android-best-attack.py',
+    'patches/openmw051-final/apply-android-video-subtitles.py'
 )) {
     if (-not $Verify.Contains($Token)) {
         throw "OpenMW 0.51 runtime setup verification failed: missing $Token"
