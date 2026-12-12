@@ -177,4 +177,8 @@
     <string name="gs_groundcover_density_summary">Odsetek wyświetlanej trawy. Mniej znaczy szybciej.</string>
     <string name="gs_groundcover_rendering_distance_title">Zasięg renderowania roślinności</string>
     <string name="gs_groundcover_rendering_distance_summary">Jak daleko widać trawę. Dalej obniża wydajność.</string>
+    <string name="gs_vsync_pacing_title">Taktowanie VSync</string>
+    <string name="gs_vsync_pacing_summary">Dopasowuje odświeżanie ekranu do limitu klatek i taktuje klatki przez VSync. Płynniej niż sam limiter.</string>
+    <string name="pref_render_scale_title">Skala renderowania</string>
+    <string name="pref_render_scale_summary">%s · Renderuje grę w niższej rozdzielczości i ją powiększa. Działa tylko bez niestandardowej rozdzielczości.</string>
 </resources>

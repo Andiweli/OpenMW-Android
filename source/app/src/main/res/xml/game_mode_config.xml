@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.51.0-22: Android Game Mode / Game Dashboard support (API 33+). The
+     interventions only apply when the user enables them in the Game Dashboard. -->
+<game-mode-config xmlns:android="http://schemas.android.com/apk/res/android"
+    android:supportsBatteryGameMode="true"
+    android:supportsPerformanceGameMode="true"
+    android:allowGameDownscaling="true"
+    android:allowGameFpsOverride="true" />

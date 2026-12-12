@@ -20,6 +20,8 @@
     </PreferenceCategory>
     <PreferenceCategory android:key="cat_performance" android:title="@string/category_performance">
         <ListPreference android:key="gs_framerate_limit" android:title="@string/pref_framerate_limit" android:dialogTitle="@string/pref_framerate_limit" android:entries="@array/pref_framerate_limit_entries" android:entryValues="@array/pref_framerate_limit_values" android:defaultValue="@string/pref_framerate_limit_default" android:summary="@string/gs_framerate_limit_summary" />
+        <CheckBoxPreference android:key="gs_vsync_pacing" android:title="@string/gs_vsync_pacing_title" android:summary="@string/gs_vsync_pacing_summary" android:defaultValue="true" />
+        <ListPreference android:key="pref_render_scale" android:title="@string/pref_render_scale_title" android:dialogTitle="@string/pref_render_scale_title" android:entries="@array/pref_render_scale_entries" android:entryValues="@array/pref_render_scale_values" android:defaultValue="100" android:summary="@string/pref_render_scale_summary" />
         <CheckBoxPreference android:key="pref_nohighp" android:title="@string/pref_nohighp" android:summary="@string/pref_nohighp_summary" />
     </PreferenceCategory>
     <PreferenceCategory android:key="cat_graphics" android:title="@string/pref_graphics">

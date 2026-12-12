@@ -177,4 +177,8 @@
     <string name="gs_groundcover_density_summary">Part de l\'herbe affichée. Plus bas est plus rapide.</string>
     <string name="gs_groundcover_rendering_distance_title">Distance d’affichage de la végétation</string>
     <string name="gs_groundcover_rendering_distance_summary">Distance d\'affichage de l\'herbe. Plus loin coûte en performances.</string>
+    <string name="gs_vsync_pacing_title">Cadencement VSync</string>
+    <string name="gs_vsync_pacing_summary">Aligne la fréquence de l’écran sur la limite d’images et cadence les images avec la VSync. Plus régulier que le simple limiteur.</string>
+    <string name="pref_render_scale_title">Échelle de rendu</string>
+    <string name="pref_render_scale_summary">%s · Affiche le jeu dans une résolution réduite, puis l’agrandit. Uniquement sans résolution personnalisée.</string>
 </resources>

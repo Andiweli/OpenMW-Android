@@ -177,4 +177,22 @@
     <string name="gs_groundcover_density_summary">Share of grass shown. Lower is faster.</string>
     <string name="gs_groundcover_rendering_distance_title">Groundcover Rendering Distance</string>
     <string name="gs_groundcover_rendering_distance_summary">How far grass is shown. Farther costs performance.</string>
+    <string name="gs_vsync_pacing_title">VSync Frame Pacing</string>
+    <string name="gs_vsync_pacing_summary">Pins the display refresh rate to the frame rate limit and paces frames with VSync. Smoother than the plain limiter.</string>
+    <string name="pref_render_scale_title">Render Scale</string>
+    <string name="pref_render_scale_summary">%s · Renders the game at a lower resolution and upscales it. Only used without a custom resolution.</string>
+    <string-array name="pref_render_scale_entries" translatable="false">
+        <item>100 %</item>
+        <item>85 %</item>
+        <item>75 %</item>
+        <item>67 %</item>
+        <item>50 %</item>
+    </string-array>
+    <string-array name="pref_render_scale_values" translatable="false">
+        <item>100</item>
+        <item>85</item>
+        <item>75</item>
+        <item>67</item>
+        <item>50</item>
+    </string-array>
 </resources>

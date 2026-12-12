@@ -177,4 +177,8 @@
     <string name="gs_groundcover_density_summary">Доля отображаемой травы. Меньше — быстрее.</string>
     <string name="gs_groundcover_rendering_distance_title">Дальность отрисовки растительности</string>
     <string name="gs_groundcover_rendering_distance_summary">Дальность отображения травы. Дальше — медленнее.</string>
+    <string name="gs_vsync_pacing_title">Синхронизация кадров VSync</string>
+    <string name="gs_vsync_pacing_summary">Подстраивает частоту обновления экрана под ограничение кадров и выводит кадры по VSync. Плавнее, чем обычный ограничитель.</string>
+    <string name="pref_render_scale_title">Масштаб рендеринга</string>
+    <string name="pref_render_scale_summary">%s · Рендерит игру в меньшем разрешении и растягивает её. Действует только без пользовательского разрешения.</string>
 </resources>

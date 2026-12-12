@@ -132,6 +132,17 @@ class GameActivity : SDLActivity() {
             Os.setenv("LIBGL_NOHIGHP", "1", true)
         }
 
+        // OPENMW_ANDROID_0522_FRAME_PACING: vblanks per frame for the pinned
+        // display mode (see DisplayPacing / onCreate). Unset = engine default.
+        val pacingPlan = DisplayPacing.plan(windowManager.defaultDisplay, prefs!!)
+        if (pacingPlan != null) {
+            Os.setenv(DisplayPacing.ENV_SWAP_INTERVAL, pacingPlan.swapInterval.toString(), true)
+            Os.setenv(DisplayPacing.ENV_REFRESH_HZ, pacingPlan.refreshRate.toString(), true)
+        } else {
+            Os.unsetenv(DisplayPacing.ENV_SWAP_INTERVAL)
+            Os.unsetenv(DisplayPacing.ENV_REFRESH_HZ)
+        }
+
         Os.setenv("OSG_VERTEX_BUFFER_HINT", "VBO", true)
         Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
         // What "Always use best attack" compares (engine patch apply-android-best-attack.py).
@@ -255,6 +266,19 @@ class GameActivity : SDLActivity() {
         if (displayInCutoutArea && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
+
+        // OPENMW_ANDROID_0522_FRAME_PACING: pin a refresh rate that is an
+        // integer multiple of the FPS limit for the game window.
+        DisplayPacing.plan(windowManager.defaultDisplay, PreferenceManager.getDefaultSharedPreferences(this))
+            ?.let { plan ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    val attributes = window.attributes
+                    attributes.preferredDisplayModeId = plan.modeId
+                    window.attributes = attributes
+                }
+                Log.i("OpenMW-Pacing", "Pinned display mode ${plan.modeId}: ${plan.refreshRate} Hz, " +
+                    "swap interval ${plan.swapInterval} for ${plan.targetFps} fps")
+            }
 
         KeepScreenOn()
         getPathToJni(filesDir.parent, Constants.USER_FILE_STORAGE)

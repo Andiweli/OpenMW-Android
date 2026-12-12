@@ -177,4 +177,8 @@
     <string name="gs_groundcover_density_summary">Andel gräs som visas. Lägre är snabbare.</string>
     <string name="gs_groundcover_rendering_distance_title">Ritavstånd för markvegetation</string>
     <string name="gs_groundcover_rendering_distance_summary">Hur långt bort gräs visas. Längre kostar prestanda.</string>
+    <string name="gs_vsync_pacing_title">VSync-taktning</string>
+    <string name="gs_vsync_pacing_summary">Anpassar skärmens uppdateringsfrekvens till bildfrekvensgränsen och taktar bilder med VSync. Jämnare än bara begränsaren.</string>
+    <string name="pref_render_scale_title">Renderingsskala</string>
+    <string name="pref_render_scale_summary">%s · Renderar spelet i lägre upplösning och skalar upp det. Används bara utan anpassad upplösning.</string>
 </resources>

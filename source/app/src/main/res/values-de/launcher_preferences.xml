@@ -177,4 +177,8 @@
     <string name="gs_groundcover_density_summary">Anteil des gezeigten Grases. Weniger ist schneller.</string>
     <string name="gs_groundcover_rendering_distance_title">Bodenbewuchs-Sichtweite</string>
     <string name="gs_groundcover_rendering_distance_summary">Wie weit Gras zu sehen ist. Weiter kostet Leistung.</string>
+    <string name="gs_vsync_pacing_title">VSync-Taktung</string>
+    <string name="gs_vsync_pacing_summary">Passt die Bildwiederholrate des Displays an das Bildratenlimit an und taktet per VSync. Gleichmäßiger als der reine Limiter.</string>
+    <string name="pref_render_scale_title">Render-Skalierung</string>
+    <string name="pref_render_scale_summary">%s · Rendert das Spiel mit geringerer Auflösung und skaliert hoch. Nur ohne benutzerdefinierte Auflösung wirksam.</string>
 </resources>

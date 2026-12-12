@@ -677,6 +677,11 @@ class MainActivity : AppCompatActivity() {
      * This doesn't do anything unless the user chose to override screen resolution
      */
     private fun obtainFixedScreenResolution() {
+        // The companion fields outlive a launch; start from "native" every time
+        // so switching back to 100 % or clearing a custom size takes effect.
+        resolutionX = 0
+        resolutionY = 0
+
         // Split resolution e.g 640x480 to width/height
         val customResolution = prefs.getString("pref_customResolution", "")
         val sep = customResolution!!.indexOf("x")
@@ -687,9 +692,18 @@ class MainActivity : AppCompatActivity() {
 
                 resolutionX = x
                 resolutionY = y
+                return
             } catch (e: NumberFormatException) {
                 // user entered resolution wrong, just ignore it
             }
+        }
+
+        // 0.51.0-22 render scale (only without a custom resolution).
+        val dm = DisplayMetrics()
+        windowManager.defaultDisplay.getRealMetrics(dm)
+        DisplayPacing.scaledLandscapeSize(dm, prefs)?.let { (x, y) ->
+            resolutionX = x
+            resolutionY = y
         }
     }
 
@@ -1236,91 +1250,27 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Publish only the device-proven OpenMW 0.51 Android OMWFX stack.
-        // WetWorld runs before the optical passes, RainLens runs last, and the
-        // native water-alpha marker excludes actual water from WetWorld.
-        val bloomShader = "gateh_bloom051.omwfx"
-        val bloomPrivateTarget = File(Constants.RESOURCES, "vfs/shaders/$bloomShader")
-        val bloomUserTarget = File(
+        // Publish the OpenMW 0.51 Android OMWFX stack. Since 0.51.0-22 Godrays,
+        // Sun Glow, Lens Flare, Bloom and RainLens are one technique; WetWorld
+        // was a pure pass-through and has been removed.
+        val opticsShader = "$OMWFX_OPTICS_TECHNIQUE.omwfx"
+        val opticsPrivateTarget = File(Constants.RESOURCES, "vfs/shaders/$opticsShader")
+        val opticsUserTarget = File(
             Constants.USER_FILE_STORAGE + "/resources/vfs/shaders/",
-            bloomShader
+            opticsShader
         )
 
-        bloomPrivateTarget.parentFile?.mkdirs()
-        assets.open("android_omwfx/$bloomShader").use { input ->
-            bloomPrivateTarget.outputStream().use { output ->
+        opticsPrivateTarget.parentFile?.mkdirs()
+        assets.open("android_omwfx/$opticsShader").use { input ->
+            opticsPrivateTarget.outputStream().use { output ->
                 input.copyTo(output)
             }
         }
-        bloomUserTarget.parentFile?.mkdirs()
-        bloomPrivateTarget.copyTo(bloomUserTarget, overwrite = true)
-
-        val lensflareShader = "lensflare_android_051_rayocc.omwfx"
-        val lensflarePrivateTarget = File(Constants.RESOURCES, "vfs/shaders/$lensflareShader")
-        val lensflareUserTarget = File(
-            Constants.USER_FILE_STORAGE + "/resources/vfs/shaders/",
-            lensflareShader
-        )
-
-        lensflarePrivateTarget.parentFile?.mkdirs()
-        assets.open("android_omwfx/$lensflareShader").use { input ->
-            lensflarePrivateTarget.outputStream().use { output ->
-                input.copyTo(output)
-            }
-        }
-        lensflareUserTarget.parentFile?.mkdirs()
-        lensflarePrivateTarget.copyTo(lensflareUserTarget, overwrite = true)
-
-        val godraysShader = "godrays_android_051_depthfixed_vivid.omwfx"
-        val godraysPrivateTarget = File(Constants.RESOURCES, "vfs/shaders/$godraysShader")
-        val godraysUserTarget = File(
-            Constants.USER_FILE_STORAGE + "/resources/vfs/shaders/",
-            godraysShader
-        )
-
-        godraysPrivateTarget.parentFile?.mkdirs()
-        assets.open("android_omwfx/$godraysShader").use { input ->
-            godraysPrivateTarget.outputStream().use { output ->
-                input.copyTo(output)
-            }
-        }
-        godraysUserTarget.parentFile?.mkdirs()
-        godraysPrivateTarget.copyTo(godraysUserTarget, overwrite = true)
-
-        val rainLensShader = "rainlens_android_051_v12_dense.omwfx"
-        val rainLensPrivateTarget = File(Constants.RESOURCES, "vfs/shaders/$rainLensShader")
-        val rainLensUserTarget = File(
-            Constants.USER_FILE_STORAGE + "/resources/vfs/shaders/",
-            rainLensShader
-        )
-
-        rainLensPrivateTarget.parentFile?.mkdirs()
-        assets.open("android_omwfx/$rainLensShader").use { input ->
-            rainLensPrivateTarget.outputStream().use { output ->
-                input.copyTo(output)
-            }
-        }
-        rainLensUserTarget.parentFile?.mkdirs()
-        rainLensPrivateTarget.copyTo(rainLensUserTarget, overwrite = true)
-
-        val wetWorldShader = "wetworld_android_051_weather.omwfx"
-        val wetWorldPrivateTarget = File(Constants.RESOURCES, "vfs/shaders/$wetWorldShader")
-        val wetWorldUserTarget = File(
-            Constants.USER_FILE_STORAGE + "/resources/vfs/shaders/",
-            wetWorldShader
-        )
-
-        wetWorldPrivateTarget.parentFile?.mkdirs()
-        assets.open("android_omwfx/$wetWorldShader").use { input ->
-            wetWorldPrivateTarget.outputStream().use { output ->
-                input.copyTo(output)
-            }
-        }
-        wetWorldUserTarget.parentFile?.mkdirs()
-        wetWorldPrivateTarget.copyTo(wetWorldUserTarget, overwrite = true)
+        opticsUserTarget.parentFile?.mkdirs()
+        opticsPrivateTarget.copyTo(opticsUserTarget, overwrite = true)
 
         // Remove obsolete development techniques so shaders.yaml cannot bind
-        // stale values to superseded uniforms.
+        // stale values to superseded uniforms and F2 lists only the live stack.
         val obsoleteAndroidOmwfxShaders = listOf(
             "OWSE.omwfx", // Retired launcher-owned water technique.
             "gateh_probe.omwfx",
@@ -1339,7 +1289,13 @@ class MainActivity : AppCompatActivity() {
             "rainlens_android_051_weather.omwfx",
             "rainlens_android_051_teardrops.omwfx",
             "rainlens_android_051_v12.omwfx",
-            "wetworld_android.omwfx"
+            "wetworld_android.omwfx",
+            // Merged into android_optics_051.omwfx in 0.51.0-22.
+            "wetworld_android_051_weather.omwfx",
+            "godrays_android_051_depthfixed_vivid.omwfx",
+            "lensflare_android_051_rayocc.omwfx",
+            "gateh_bloom051.omwfx",
+            "rainlens_android_051_v12_dense.omwfx"
         )
         obsoleteAndroidOmwfxShaders.forEach { shaderName ->
             File(Constants.RESOURCES, "vfs/shaders/$shaderName").delete()
@@ -1349,101 +1305,19 @@ class MainActivity : AppCompatActivity() {
             ).delete()
         }
 
-        val bloomText = bloomUserTarget.readText()
-        if (!bloomText.contains("passes = nomipmap, horizontal, vertical, final;") ||
-            !bloomText.contains("internal_format = rgb16f;") ||
-            !bloomText.contains("source_type = half_float;") ||
-            !bloomText.contains("uniform_float uThreshold {\n    default = 0.30;") ||
-            !bloomText.contains("uniform_float uSkyFactor {\n    default = 0.60;") ||
-            !bloomText.contains("uniform_float uRadius {\n    default = 0.55;") ||
-            !bloomText.contains("uniform_float uStrength {\n    default = 0.35;") ||
-            bloomText.count { it == '\n' } < 150) {
-            throw IOException("OpenMW 0.51 Android OMWFX bloom payload is invalid")
-        }
-
-        val lensflareText = lensflareUserTarget.readText()
-        if (!lensflareText.contains("uniform_float flare_strength {\n    default = 0.27;") ||
-            !lensflareText.contains("uniform_float halo_size {\n    default = 0.18;") ||
-            !lensflareText.contains("uniform_float ghost_strength {\n    default = 0.13;") ||
-            !lensflareText.contains("vec4 viewDir = omw.viewMatrix * vec4(discDir, 0.0);") ||
-            !lensflareText.contains("omw.sunVis * clamp(omw.sunOcclusion, 0.0, 1.0) * edgeFade051(sunUv)") ||
-            lensflareText.contains("sunOcclusion(") ||
-            lensflareText.contains("sunOcclusion051(") ||
-            lensflareText.contains("omw_GetLinearDepth(") ||
-            lensflareText.contains("omw_GetDepth(") ||
-            lensflareText.contains("Disable_SunGlare") ||
-            !lensflareText.contains("passes = main;") ||
-            !lensflareText.contains("version = \"2.1-051-rayocc\";") ||
-            lensflareText.count { it == '\n' } < 100) {
-            throw IOException("OpenMW 0.51 Android OMWFX CPU-ray lens flare payload is invalid")
-        }
-
-        val godraysText = godraysUserTarget.readText()
-        if (!godraysText.contains("uniform_float ray_strength {\n    default = 0.60;") ||
-            !godraysText.contains("uniform_float ray_length {\n    default = 0.85;") ||
-            !godraysText.contains("uniform_float sun_glow_strength {\n    default = 0.65;") ||
-            !godraysText.contains("uniform_float direct_glare_strength {\n    default = 0.48;") ||
-            !godraysText.contains("vec4 viewDir = omw.viewMatrix * vec4(discDir, 0.0);") ||
-            !godraysText.contains("clamp(omw.sunOcclusion, 0.0, 1.0)") ||
-            !godraysText.contains("float depth = omw_GetDepth(clamp(uv, vec2(0.001), vec2(0.999)));") ||
-            !godraysText.contains("float shaftContrast = smoothstep(0.08, 0.92, shafts);") ||
-            !godraysText.contains("shafts = mix(shafts, shaftContrast, 0.35);") ||
-            !godraysText.contains("light += warmColor * shaftIntensity * 0.78;") ||
-            !godraysText.contains("light += sunColor * directSun * direct_glare_strength * 0.60 * glowVisibility;") ||
-            godraysText.contains("direct_glare_strength * 0.80 * glowVisibility;") ||
-            !godraysText.contains("float directSun = 1.0 - smoothstep(0.035, 0.48, centerDistance);") ||
-            godraysText.contains("omw_GetLinearDepth(") ||
-            godraysText.contains("Disable_SunGlare") ||
-            !godraysText.contains("for (int i = 0; i < 16; i += 1)") ||
-            !godraysText.contains("passes = main;") ||
-            !godraysText.contains("version = \"3.4-051-depthfixed-vivid-softglare\";") ||
-            godraysText.count { it == '\n' } < 150) {
-            throw IOException("OpenMW 0.51 Android OMWFX calibrated Godrays/Sun-Glow payload is invalid")
-        }
-
-        val rainLensText = rainLensUserTarget.readText()
-        if (!rainLensText.contains("uniform_float rainlens_strength_v34 {\n    default = 0.72;") ||
-            !rainLensText.contains("uniform_float rainlens_refraction_v34 {\n    default = 0.92;") ||
-            !rainLensText.contains("uniform_float rainlens_density_v34 {\n    default = 0.90;") ||
-            !rainLensText.contains("float hash21051(vec2 p)") ||
-            !rainLensText.contains("vec4 movingDrop051(") ||
-            !rainLensText.contains("p.y += timeValue * speed;") ||
-            !rainLensText.contains("float timeValue = omw.simulationTime;") ||
-            !rainLensText.contains("float currentRain = rainForWeather051(omw.weatherID);") ||
-            !rainLensText.contains("float nextRain = rainForWeather051(omw.nextWeatherID);") ||
-            !rainLensText.contains("clamp(omw.weatherTransition, 0.0, 1.0)") ||
-            !rainLensText.contains("vec4 drop = movingDrop051(") ||
-            !rainLensText.contains("omw_TexCoord, 5.6, 0.215, 19.7, timeValue, wind, density") ||
-            !rainLensText.contains("float threshold = mix(0.94, 0.72, clamp(density, 0.0, 1.0));") ||
-            !rainLensText.contains("float refractionMix = clamp(mask * 0.82, 0.0, 0.82);") ||
-            !rainLensText.contains("result += vec3(0.028) * drop.w * rain;") ||
-            !rainLensText.contains("flags = Disable_Interiors, Disable_Underwater;") ||
-            !rainLensText.contains("version = \"4.3-051-rainlens-v12-dense\";") ||
-            rainLensText.contains("omw.simulationTime * 0.001") ||
-            rainLensText.contains("rainHash3051(") ||
-            rainLensText.contains("teardropLayer051(") ||
-            rainLensText.count { it == '\n' } < 160) {
-            throw IOException("OpenMW 0.51 Android OMWFX RainLens payload is invalid")
-        }
-
-        val wetWorldText = wetWorldUserTarget.readText()
-        if (!wetWorldText.contains("uniform_float wet_strength_v35 {\n    default = 0.92;") ||
-            !wetWorldText.contains("uniform_float wet_darkening_v35 {\n    default = 0.30;") ||
-            !wetWorldText.contains("uniform_float wet_sheen_v35 {\n    default = 0.34;") ||
-            !wetWorldText.contains("uniform_float puddle_strength_v35 {\n    default = 0.62;") ||
-            !wetWorldText.contains("float rainFactor051()") ||
-            !wetWorldText.contains("float valueNoise051(vec2 p)") ||
-            !wetWorldText.contains("vec3 reconstructedWorldNormal051(vec2 uv)") ||
-            !wetWorldText.contains("float upFacing = smoothstep(0.30, 0.76, abs(n.z));") ||
-            !wetWorldText.contains("float puddleMask = smoothstep(0.56, 0.76, puddleField)") ||
-            !wetWorldText.contains("if (base.a < 0.25)") ||
-            !wetWorldText.contains("flags = Disable_Interiors, Disable_Underwater;") ||
-            !wetWorldText.contains("version = \"5.1-051-weather-puddles-mali-safe\";") ||
-            wetWorldText.contains("dFdx(") ||
-            wetWorldText.contains("dFdy(") ||
-            wetWorldText.contains("sin(") ||
-            wetWorldText.count { it == '\n' } < 170) {
-            throw IOException("OpenMW 0.51 Android OMWFX WetWorld/Puddle payload is invalid")
+        val opticsText = opticsUserTarget.readText()
+        if (!opticsText.contains("passes = shafts, bloomdown, bloomh, bloomv, composite;") ||
+            !opticsText.contains("version = \"6.0-051-unified-optics\";") ||
+            !opticsText.contains("uniform_float uThreshold {\n    default = 0.30;") ||
+            !opticsText.contains("uniform_float uRadius {\n    default = 0.55;") ||
+            !opticsText.contains("uniform_float uStrength {\n    default = 0.35;") ||
+            !opticsText.contains("uniform_float ray_strength {\n    default = 0.60;") ||
+            !opticsText.contains("uniform_float flare_strength {\n    default = 0.27;") ||
+            !opticsText.contains("uniform_float rainlens_strength_v34 {\n    default = 0.72;") ||
+            !opticsText.contains("clamp(omw.sunOcclusion, 0.0, 1.0)") ||
+            !opticsText.contains("return !omw.isInterior && !omw.isUnderwater;") ||
+            opticsText.count { it == '\n' } < 500) {
+            throw IOException("OpenMW 0.51 Android unified optics OMWFX payload is invalid")
         }
 
         val waterVertexText = File(
@@ -1595,7 +1469,7 @@ class MainActivity : AppCompatActivity() {
 
         Log.i(
             TAG,
-            "Synced OpenMW 0.51 Android OMWFX release payload: WetWorld, Godrays, Lensflare, Bloom and RainLens"
+            "Synced OpenMW 0.51 Android OMWFX payload: unified optics (Godrays, Sun Glow, Lens Flare, Bloom, RainLens)"
         )
     }
 
@@ -1707,7 +1581,10 @@ class MainActivity : AppCompatActivity() {
         return when (prefs.getString("gs_shadow_quality", "medium") ?: "medium") {
             "low" -> AndroidShadowQualityProfile("low", "2048", 1, 4, "1.25")
             "high" -> AndroidShadowQualityProfile("high", "4096", 3, 16, "1.75")
-            "very_high" -> AndroidShadowQualityProfile("very_high", "8192", 4, 16, "1.75")
+            // 0.51.0-22: an 8192 map cost ~25 % frame rate on Adreno 650 at
+            // 1080p (26 vs 34 fps) for detail a 4096 map with the cubic
+            // 16-tap kernel already resolves; Very High keeps the better filter.
+            "very_high" -> AndroidShadowQualityProfile("very_high", "4096", 4, 16, "1.75")
             else -> AndroidShadowQualityProfile("medium", "4096", 2, 9, "1.50")
         }
     }
@@ -1803,9 +1680,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * WetWorld runs first so wet roads and procedural puddles feed the optical
-     * stack. RainLens remains last, and OpenMW 0.51 weather IDs drive both
-     * weather effects through smooth transitions.
+     * OMWFX = one unified optics technique. The transparent postpass stays
+     * forced on with OMWFX: it writes alpha-tested foliage into the depth
+     * buffer, which the godray shafts need to be blocked by leaves.
      */
     private fun applyOpenMw051RuntimeSettings() {
         val settingsFile = File(Constants.USER_CONFIG, "settings.cfg")
@@ -1818,53 +1695,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (omwfxSelected) {
-            val wetWorldFile = File(
-                Constants.USER_FILE_STORAGE + "/resources/vfs/shaders/wetworld_android_051_weather.omwfx"
+            val opticsFile = File(
+                Constants.USER_FILE_STORAGE + "/resources/vfs/shaders/$OMWFX_OPTICS_TECHNIQUE.omwfx"
             )
-            if (!wetWorldFile.isFile) {
+            if (!opticsFile.isFile) {
                 throw IOException(
-                    "OMWFX was selected, but wetworld_android_051_weather.omwfx is missing: " +
-                        wetWorldFile.absolutePath
-                )
-            }
-
-            val bloomFile = File(
-                Constants.USER_FILE_STORAGE + "/resources/vfs/shaders/gateh_bloom051.omwfx"
-            )
-            if (!bloomFile.isFile) {
-                throw IOException(
-                    "OMWFX was selected, but gateh_bloom051.omwfx is missing: " +
-                        bloomFile.absolutePath
-                )
-            }
-
-            val lensflareFile = File(
-                Constants.USER_FILE_STORAGE + "/resources/vfs/shaders/lensflare_android_051_rayocc.omwfx"
-            )
-            if (!lensflareFile.isFile) {
-                throw IOException(
-                    "OMWFX was selected, but lensflare_android_051_rayocc.omwfx is missing: " +
-                        lensflareFile.absolutePath
-                )
-            }
-
-            val godraysFile = File(
-                Constants.USER_FILE_STORAGE + "/resources/vfs/shaders/godrays_android_051_depthfixed_vivid.omwfx"
-            )
-            if (!godraysFile.isFile) {
-                throw IOException(
-                    "OMWFX was selected, but godrays_android_051_depthfixed_vivid.omwfx is missing: " +
-                        godraysFile.absolutePath
-                )
-            }
-
-            val rainLensFile = File(
-                Constants.USER_FILE_STORAGE + "/resources/vfs/shaders/rainlens_android_051_v12_dense.omwfx"
-            )
-            if (!rainLensFile.isFile) {
-                throw IOException(
-                    "OMWFX was selected, but rainlens_android_051_v12_dense.omwfx is missing: " +
-                        rainLensFile.absolutePath
+                    "OMWFX was selected, but $OMWFX_OPTICS_TECHNIQUE.omwfx is missing: " +
+                        opticsFile.absolutePath
                 )
             }
         }
@@ -2254,7 +2091,7 @@ class MainActivity : AppCompatActivity() {
                     )
                 )
 
-                Log.i(TAG, "Enabled OMWFX OpenMW 0.51 preset with weather WetWorld/puddles + Tex_Depth Godrays + CPU-ray Lensflare + calibrated Bloom + weather RainLens: $chain")
+                Log.i(TAG, "Enabled OMWFX OpenMW 0.51 preset (unified optics: Godrays, Sun Glow, Lens Flare, Bloom, RainLens): $chain")
             }
         } else if (previouslyApplied == OMWFX_PRESET_VALUE) {
             val settingsFile = File(Constants.USER_CONFIG, "settings.cfg")
@@ -2337,6 +2174,11 @@ class MainActivity : AppCompatActivity() {
         // If scaling didn't get set, determine it automatically
         if (scaling == 0f) {
             scaling = MyApp.app.defaultScaling
+            // Automatic UI scaling is based on native pixels. With a reduced
+            // render scale keep the HUD/menus at the same physical size.
+            if (prefs.getString("pref_customResolution", "").isNullOrEmpty()) {
+                scaling *= DisplayPacing.renderScalePercent(prefs) / 100f
+            }
         }
 
         // Keep the opaque "Loading" screen exclusive to application startup.
@@ -2424,7 +2266,7 @@ class MainActivity : AppCompatActivity() {
                 applyShaderPresetSettings()
 
                 // Android shadows remain launcher-controlled. OMWFX forces the
-                // transparent postpass for WetWorld and the optical stack.
+                // transparent postpass so foliage blocks the godray shafts.
                 applyOpenMw051RuntimeSettings()
 
                 //val displayInCutoutArea = PreferenceManager.getDefaultSharedPreferences(this).getBoolean("pref_display_cutout_area", false)
@@ -2458,13 +2300,30 @@ class MainActivity : AppCompatActivity() {
                 // If no custom resolution is selected, displayWidth/displayHeight
                 // already contain the physical/native size, so stale custom values
                 // are also cleared correctly.
+                // OPENMW_ANDROID_0522_FRAME_PACING
+                // With a display mode that fits the FPS limit, present with vsync
+                // every N-th vblank (GameActivity pins the mode and sets N) and
+                // keep OpenMW's limiter only as a safety cap. Otherwise fall back
+                // to the previous sleep-based limiter without vsync.
+                val pacingPlan = DisplayPacing.plan(windowManager.defaultDisplay, prefs)
+                val framerateLimit = pacingPlan?.safetyLimit?.toString()
+                    ?: DisplayPacing.targetFps(prefs).toString()
                 updateSettingsSection(
                     File(Constants.USER_CONFIG, "settings.cfg"),
                     "Video",
                     linkedMapOf(
                         "resolution x" to displayWidth.toString(),
-                        "resolution y" to displayHeight.toString()
+                        "resolution y" to displayHeight.toString(),
+                        "vsync mode" to if (pacingPlan != null) "1" else "0",
+                        "framerate limit" to framerateLimit
                     )
+                )
+                Log.i(
+                    TAG,
+                    "OpenMW Android frame pacing: " + (pacingPlan?.let {
+                        "${it.targetFps} fps = ${it.refreshRate} Hz / ${it.swapInterval} (vsync, cap ${it.safetyLimit})"
+                    } ?: "limiter ${framerateLimit} fps without vsync") +
+                        ", render scale ${DisplayPacing.renderScalePercent(prefs)} %"
                 )
 
                 Log.i(
@@ -2560,7 +2419,7 @@ class MainActivity : AppCompatActivity() {
 
 			// Visuals graphics
                         //"antialiasing" to prefs.getString("gs_antialiasing", "0").toString(),
-                        "framerate limit" to prefs.getString("gs_framerate_limit", "60").toString(),
+                        "framerate limit" to framerateLimit,
 
 			// Visuals shaders
                         "auto use object normal maps" to if(prefs.getBoolean("gs_auto_use_object_normal_maps", false)) "true" else "false",
@@ -2938,14 +2797,11 @@ class MainActivity : AppCompatActivity() {
         private const val OMWFX_APPLIED_PRESET_KEY =
             "launcher_shader_preset_applied_v35_openmw051_gate_h5a"
 
-        // Final Android/GL4ES chain. WetWorld runs first so its wet surfaces
-        // feed the optical stack. RainLens remains last.
+        // Android/GL4ES chain since 0.51.0-22: one technique with shafts at
+        // 1/2, bloom at 1/8 resolution and a single full-screen composite.
+        private const val OMWFX_OPTICS_TECHNIQUE = "android_optics_051"
         private val OMWFX_RECOMMENDED_CHAIN = listOf(
-            "wetworld_android_051_weather",
-            "godrays_android_051_depthfixed_vivid",
-            "lensflare_android_051_rayocc",
-            "gateh_bloom051",
-            "rainlens_android_051_v12_dense"
+            OMWFX_OPTICS_TECHNIQUE
         )
     }
 }

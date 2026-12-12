@@ -47,9 +47,13 @@ A long list of string checks runs before every build. Typical failures:
 - "permanent renderer patches and final release-log cleanup": the local
   `buildscripts/patches/openmw051-final/apply-android-runtime-baseline.py` is
   missing or differs from the repository version.
-- Native library SHA-256 mismatch: run the native patch tool again; it rewrites
-  `buildscripts/openmw-051-patch39-libopenmw.sha256` and
-  `openmw-051-runtime-libopenmw.sha256`.
+- Native library SHA-256 mismatch: since 0.51.0-22 the gate checks
+  `buildscripts/openmw-051-0522-libopenmw.sha256`; run
+  `tools\apply-openmw-051-patch50-performance.ps1` (WSL, ~20-30 min) to rebuild
+  the engine and rewrite it.
+- `android_optics_051.omwfx`: OMWFX allows comments only inside `{ }` blocks;
+  a comment at file level makes OpenMW silently skip the whole technique. The
+  gate rejects that.
 - Leftover files from older launcher versions are named in the error; delete
   them.
 - Localization: every locale must contain every English string key, and the
@@ -84,6 +88,14 @@ Current Android patches beyond the baseline:
   / min (launcher: Gameplay > Combat > "Best attack by").
 - Patch 47 `apply-android-levelup-cancel.py`: controller B closes the level-up
   window like Escape (issue #19).
+- Patch 50 `apply-android-performance-0522.py` (0.51.0-22, tool
+  `tools/apply-openmw-051-patch50-performance.ps1` → `tools/build-openmw-051-0522.sh`):
+  `OPENMW_ANDROID_SWAP_INTERVAL` + `OPENMW_ANDROID_REFRESH_HZ` from the launcher
+  (`DisplayPacing.kt`); N > 1 vblanks are paced with
+  `EGL_ANDROID_presentation_time` because Adreno rejects eglSwapInterval > 1;
+  sun occlusion for `android_optics_051`; optional `OPENMW_ANDROID_PERF_LOG=1`
+  (logcat `OpenMW-Perf`) and `OPENMW_ANDROID_SUN_RAY=bullet`. Native release
+  flags are `-O3 -DNDEBUG` + ThinLTO (before 0.51.0-22 asserts were active).
 
 Settings the launcher passes to the engine: environment variables set in
 `GameActivity` (`Os.setenv`), `settings.cfg` via `MainActivity`
@@ -115,6 +127,17 @@ buttons bound to any key, optional "show in menus"), `LeftMove.kt` (left stick:
 stick / free / fixed), `RightLook.kt` (right stick or swipe area). Layout editor:
 `ui/activity/ConfigureControls.kt`. Handheld mode hides the touch overlay on
 purpose – the owner wants it that way.
+
+## Performance notes (measured 0.51.0-22, Retroid Pocket Flip 2 / Adreno 650)
+
+- The game is GPU-bound even at 854×480 (shadows + water reflections), so CPU
+  savings rarely change fps. Measure on device before optimising.
+- Test without touching the owner's install: debug build with
+  `-PopenmwTestIdSuffix=.perftest` installs side by side (release key is the
+  owner's; uninstalling `com.ast.openmw` would delete saves).
+- Shadow map 8192 cost ~25 % fps; "Very High" is capped at 4096 (cubic PCF kept).
+- The bundled gl4es fork has no GLES3 backend (`LIBGL_ES` only 1/2).
+- The Bullet sun ray is ~25× cheaper but ignores foliage → kept opt-in only.
 
 ## Open topics
 

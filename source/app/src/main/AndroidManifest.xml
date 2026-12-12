@@ -20,6 +20,11 @@
         android:theme="@style/MyTheme"
         tools:ignore="GoogleAppIndexingWarning">
 
+        <!-- 0.51.0-22: Game Mode / Game Dashboard interventions (API 33+). -->
+        <meta-data
+            android:name="android.game_mode_config"
+            android:resource="@xml/game_mode_config" />
+
         <activity
             android:name="ui.activity.MainActivity"
             android:configChanges="keyboardHidden|orientation|screenSize"
