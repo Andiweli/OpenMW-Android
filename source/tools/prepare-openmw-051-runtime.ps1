@@ -26,6 +26,13 @@ $GraphicsFollowup4Patcher = Join-Path $PatchDir 'apply-android-graphics-followup
 $BestAttackPatcher = Join-Path $PatchDir 'apply-android-best-attack.py'
 $LevelupCancelPatcher = Join-Path $PatchDir 'apply-android-levelup-cancel.py'
 $PerformancePatcher = Join-Path $PatchDir 'apply-android-performance-0522.py'
+$SunRayViewPatcher = Join-Path $PatchDir 'apply-android-sun-ray-view-0523.py'
+# 0.51.0-24, issue #22: Korean (UTF-8 plugins, topics, video and voice subtitles).
+$Utf8ContentPatcher = Join-Path $PatchDir 'apply-android-utf8-content.py'
+$Utf8ContentHelper = Join-Path $PatchDir 'androidcontentencoding.hpp'
+$KoreanTopicsPatcher = Join-Path $PatchDir 'apply-android-korean-topics.py'
+$VideoSubtitlesPatcher = Join-Path $PatchDir 'apply-android-video-subtitles.py'
+$VoiceSubtitlesPatcher = Join-Path $PatchDir 'apply-android-voice-subtitles.py'
 
 foreach ($Required in @(
     $CMakeFile,
@@ -41,7 +48,13 @@ foreach ($Required in @(
     $GraphicsFollowup4Patcher,
     $BestAttackPatcher,
     $LevelupCancelPatcher,
-    $PerformancePatcher
+    $PerformancePatcher,
+    $SunRayViewPatcher,
+    $Utf8ContentPatcher,
+    $Utf8ContentHelper,
+    $KoreanTopicsPatcher,
+    $VideoSubtitlesPatcher,
+    $VoiceSubtitlesPatcher
 )) {
     if (-not (Test-Path $Required)) {
         throw "Missing OpenMW 0.51 runtime migration file: $Required"
@@ -100,7 +113,12 @@ set(OPENMW_PATCH
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-graphics-followup4.py <SOURCE_DIR> &&
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-best-attack.py <SOURCE_DIR> &&
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-levelup-cancel.py <SOURCE_DIR> &&
-        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-performance-0522.py <SOURCE_DIR>
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-performance-0522.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-sun-ray-view-0523.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-utf8-content.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-korean-topics.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-video-subtitles.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-voice-subtitles.py <SOURCE_DIR>
 )
 '@
 
@@ -155,7 +173,12 @@ foreach ($Token in @(
     'patches/openmw051-final/apply-android-graphics-followup4.py',
     'patches/openmw051-final/apply-android-best-attack.py',
     'patches/openmw051-final/apply-android-levelup-cancel.py',
-    'patches/openmw051-final/apply-android-performance-0522.py'
+    'patches/openmw051-final/apply-android-performance-0522.py',
+    'patches/openmw051-final/apply-android-sun-ray-view-0523.py',
+    'patches/openmw051-final/apply-android-utf8-content.py',
+    'patches/openmw051-final/apply-android-korean-topics.py',
+    'patches/openmw051-final/apply-android-video-subtitles.py',
+    'patches/openmw051-final/apply-android-voice-subtitles.py'
 )) {
     if (-not $Verify.Contains($Token)) {
         throw "OpenMW 0.51 runtime setup verification failed: missing $Token"

@@ -69,9 +69,13 @@ object DisplayPacing {
             .minByOrNull { it.refreshRate }
     }
 
-    /** Render scale in percent (50..100). */
+    /**
+     * Render scale in percent (33..100). 40 % and 33 % were added in 0.51.0-23;
+     * the automatic UI scaling is multiplied by the same factor and OpenMW
+     * clamps it at 0.5 (1080p: 1.875 * 0.33 = 0.62).
+     */
     fun renderScalePercent(prefs: SharedPreferences): Int =
-        (prefs.getString(PREF_RENDER_SCALE, "100")?.toIntOrNull() ?: 100).coerceIn(50, 100)
+        (prefs.getString(PREF_RENDER_SCALE, "100")?.toIntOrNull() ?: 100).coerceIn(33, 100)
 
     /**
      * Landscape render size for the selected scale, or null at 100 %.

@@ -75,8 +75,21 @@ class MainActivity : AppCompatActivity() {
         android.os.Handler(android.os.Looper.getMainLooper())
     private var skipGuiAutoLaunchPending = false
     private var skipGuiOverrideRequested = false
-    private var skipGuiVolumeOverrideHeld = false
+    // The key that opened the launcher during a Skip GUI start; the rest of that
+    // press is swallowed so its release cannot start the game right away.
+    private var skipGuiHeldKeyCode = android.view.KeyEvent.KEYCODE_UNKNOWN
     private var skipGuiDirectLaunchActive = false
+
+    // 0.51.0-24: visible start screen while Skip GUI prepares the game. Touching it
+    // or pressing a key opens the launcher, also while the launch is being prepared.
+    private var skipGuiStartPanel: android.view.View? = null
+    private var skipGuiPanelShownAt = 0L
+    private var skipGuiLaunchCancelled = false
+    private var skipGuiWaitingToRun = false
+    private val skipGuiRunGameRunnable = java.lang.Runnable {
+        skipGuiWaitingToRun = false
+        runGameAfterPreparation()
+    }
 
     // Set while startGame() prepares a launch, so a second Play tap or the Skip GUI
     // timer cannot run a second preparation that rewrites the same config files.
@@ -104,12 +117,20 @@ class MainActivity : AppCompatActivity() {
 
         skipGuiAutoLaunchPending = false
         skipGuiDirectLaunchActive = true
-        Log.i(TAG, "Skip GUI: launching game directly after Volume Up override window.")
+        Log.i(TAG, "Skip GUI: preparing the game behind the start screen.")
         checkStartGame()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // The "Open launcher" shortcut while the game runs in this process: the
+        // launcher cannot run next to the game, so just return to the game.
+        if (intent?.action == ACTION_OPEN_LAUNCHER && gameLaunched) {
+            Log.i(TAG, "Open launcher shortcut: the game is running, returning to it.")
+            finish()
+            return
+        }
 
         // Draw an opaque loading surface before the launcher hierarchy is inflated.
         // Together with MyTheme's black starting-window background this prevents
@@ -163,11 +184,17 @@ class MainActivity : AppCompatActivity() {
             MyApp.haveBugsnagApiKey &&
                 prefs.getString("bugsnag_consent", "").isNullOrEmpty()
 
+        // The "Open launcher" app shortcut always shows the launcher.
+        val openLauncherRequested = intent?.action == ACTION_OPEN_LAUNCHER
+
         skipGuiOverrideRequested = false
-        skipGuiVolumeOverrideHeld = false
+        skipGuiHeldKeyCode = android.view.KeyEvent.KEYCODE_UNKNOWN
         skipGuiDirectLaunchActive = false
+        skipGuiLaunchCancelled = false
+        skipGuiWaitingToRun = false
         skipGuiAutoLaunchPending =
             savedInstanceState == null &&
+                !openLauncherRequested &&
                 prefs.getBoolean("pref_skip_gui", false) &&
                 !bugsnagConsentMissing
 
@@ -192,14 +219,150 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (skipGuiAutoLaunchPending) {
-            // Preserve the existing no-flash Skip GUI behaviour after the normal
-            // launcher layout has been constructed behind the startup screen.
-            window.decorView.alpha = 0f
+            // The launcher is built behind the start screen, so cancelling just
+            // removes the start screen.
+            showSkipGuiStartPanel()
             Log.i(
                 TAG,
-                "Skip GUI armed: press/hold Volume Up during startup to show launcher."
+                "Skip GUI armed: touch the screen or press a key while loading to show the launcher."
             )
-            skipGuiHandler.postDelayed(skipGuiAutoLaunchRunnable, 800L)
+            skipGuiHandler.postDelayed(skipGuiAutoLaunchRunnable, SKIP_GUI_PREPARE_DELAY_MS)
+        }
+
+        updateLauncherShortcut()
+    }
+
+    /**
+     * 0.51.0-24: start screen for Skip GUI. A spinner and, at the bottom, the hint that
+     * touching the screen opens the launcher. Any key does the same (controllers, TV
+     * remotes, Back, Volume Up).
+     */
+    private fun showSkipGuiStartPanel() {
+        if (skipGuiStartPanel != null)
+            return
+        val density = resources.displayMetrics.density
+        fun dp(value: Float) = (value * density + 0.5f).toInt()
+        val wrap = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        val match = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+
+        val panel = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(ui.launcher.LauncherStyle.PANEL)
+            isClickable = true
+            addView(
+                android.widget.ProgressBar(this@MainActivity).apply {
+                    indeterminateTintList =
+                        android.content.res.ColorStateList.valueOf(ui.launcher.LauncherStyle.GOLD)
+                },
+                android.widget.FrameLayout.LayoutParams(wrap, wrap, android.view.Gravity.CENTER)
+            )
+            addView(
+                android.widget.TextView(this@MainActivity).apply {
+                    text = getString(R.string.skip_gui_start_hint)
+                    setTextColor(ui.launcher.LauncherStyle.GOLD)
+                    textSize = 20f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    gravity = android.view.Gravity.CENTER
+                    setShadowLayer(4f * density, 0f, density, android.graphics.Color.BLACK)
+                    setPadding(dp(24f), 0, dp(24f), 0)
+                },
+                android.widget.FrameLayout.LayoutParams(
+                    match, wrap, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+                ).apply { bottomMargin = dp(40f) }
+            )
+            setOnClickListener { cancelSkipGui("screen touched") }
+            // React on touch down: waiting for the release could miss the launch.
+            setOnTouchListener { view, event ->
+                if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN)
+                    view.performClick()
+                true
+            }
+        }
+        addContentView(panel, android.view.ViewGroup.LayoutParams(match, match))
+        skipGuiStartPanel = panel
+        if (skipGuiPanelShownAt == 0L)
+            skipGuiPanelShownAt = android.os.SystemClock.uptimeMillis()
+    }
+
+    private fun removeSkipGuiStartPanel() {
+        val panel = skipGuiStartPanel ?: return
+        skipGuiStartPanel = null
+        (panel.parent as? android.view.ViewGroup)?.removeView(panel)
+    }
+
+    /** Touch, key or the app shortcut during a Skip GUI start: show the launcher instead. */
+    private fun cancelSkipGui(reason: String) {
+        if (skipGuiStartPanel == null)
+            return
+        skipGuiOverrideRequested = true
+        if (launchInProgress) {
+            if (skipGuiWaitingToRun) {
+                // Preparation is done and only the minimum start-screen time is left.
+                skipGuiWaitingToRun = false
+                launchInProgress = false
+            } else {
+                // The preparation thread is still running; it drops the launch when done.
+                skipGuiLaunchCancelled = true
+            }
+            // startGame() hid the system bars for the game.
+            if (!BuildConfig.IS_AUTOMOTIVE_BUILD)
+                window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+        }
+        revealLauncherAfterSkipGui(reason)
+    }
+
+    /** Starts the prepared game. With Skip GUI the start screen stays up for at least
+     *  SKIP_GUI_MIN_VISIBLE_MS so there is time to open the launcher. */
+    private fun runGameAfterPreparation() {
+        if (isFinishing || isDestroyed)
+            return
+        if (skipGuiLaunchCancelled) {
+            skipGuiLaunchCancelled = false
+            launchInProgress = false
+            Log.i(TAG, "Skip GUI: prepared launch dropped because the launcher was opened.")
+            return
+        }
+        if (skipGuiDirectLaunchActive) {
+            val wait = skipGuiPanelShownAt + SKIP_GUI_MIN_VISIBLE_MS - android.os.SystemClock.uptimeMillis()
+            if (wait > 0) {
+                skipGuiWaitingToRun = true
+                skipGuiHandler.postDelayed(skipGuiRunGameRunnable, wait)
+                return
+            }
+        }
+        obtainFixedScreenResolution()
+        runGame()
+    }
+
+    /**
+     * 0.51.0-24: "Open launcher" in the app icon's long-press menu (Android 7.1+), offered
+     * while "Skip launcher" is on. Home screens without shortcut menus still have the
+     * start screen.
+     */
+    private fun updateLauncherShortcut() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.N_MR1)
+            return
+        try {
+            val manager = getSystemService(android.content.pm.ShortcutManager::class.java) ?: return
+            if (prefs.getBoolean("pref_skip_gui", false)) {
+                val shortcut = android.content.pm.ShortcutInfo.Builder(this, SHORTCUT_OPEN_LAUNCHER)
+                    .setShortLabel(getString(R.string.shortcut_open_launcher_short))
+                    .setLongLabel(getString(R.string.shortcut_open_launcher_long))
+                    .setIcon(android.graphics.drawable.Icon.createWithResource(this, R.mipmap.ic_launcher))
+                    // CLEAR_TOP + SINGLE_TOP: a start screen that is already up gets onNewIntent
+                    // instead of a second MainActivity next to it.
+                    .setIntent(
+                        Intent(this, MainActivity::class.java)
+                            .setAction(ACTION_OPEN_LAUNCHER)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    )
+                    .build()
+                manager.dynamicShortcuts = listOf(shortcut)
+            } else if (manager.dynamicShortcuts.isNotEmpty()) {
+                manager.removeAllDynamicShortcuts()
+            }
+        } catch (e: Exception) {
+            // Rate limits or a home screen without shortcut support must never block the launcher.
+            Log.w(TAG, "Could not update the Open launcher shortcut.", e)
         }
     }
 
@@ -319,6 +482,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // The "Open launcher" shortcut while the Skip GUI start screen is up.
+        if (intent.action == ACTION_OPEN_LAUNCHER) {
+            cancelSkipGui("launcher shortcut")
+            return
+        }
         // "Spielen" on a launcher sub-page returns here to start the game.
         if (intent.getBooleanExtra(EXTRA_PLAY, false) && homeView != null)
             checkStartGame()
@@ -327,11 +495,36 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // Rotation or a resized window: lay the home screen out again for the new width.
-        if (homeView != null)
+        if (homeView != null) {
+            // showHome() replaces the content view, so put the Skip GUI start screen back on top.
+            val startPanelShown = skipGuiStartPanel != null
+            skipGuiStartPanel = null
             showHome()
+            if (startPanelShown)
+                showSkipGuiStartPanel()
+        }
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        // The rest of the key press that opened the launcher from the Skip GUI start
+        // screen; its release must not reach the Play button or START below.
+        if (skipGuiHeldKeyCode != android.view.KeyEvent.KEYCODE_UNKNOWN &&
+            event.keyCode == skipGuiHeldKeyCode) {
+            if (event.action == android.view.KeyEvent.ACTION_UP)
+                skipGuiHeldKeyCode = android.view.KeyEvent.KEYCODE_UNKNOWN
+            return true
+        }
+
+        // Any key on the Skip GUI start screen opens the launcher; Volume Down and
+        // Mute keep changing the volume.
+        if (skipGuiStartPanel != null && event.action == android.view.KeyEvent.ACTION_DOWN &&
+            event.keyCode != android.view.KeyEvent.KEYCODE_VOLUME_DOWN &&
+            event.keyCode != android.view.KeyEvent.KEYCODE_VOLUME_MUTE) {
+            skipGuiHeldKeyCode = event.keyCode
+            cancelSkipGui("key " + android.view.KeyEvent.keyCodeToString(event.keyCode))
+            return true
+        }
+
         // START on a controller starts the game from the home screen, as the hint says.
         if (event.keyCode == android.view.KeyEvent.KEYCODE_BUTTON_START && homeView != null &&
             !skipGuiAutoLaunchPending) {
@@ -340,34 +533,13 @@ class MainActivity : AppCompatActivity() {
             return true
         }
 
-        if (event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP) {
-            if (skipGuiAutoLaunchPending &&
-                event.action == android.view.KeyEvent.ACTION_DOWN) {
-                skipGuiOverrideRequested = true
-                skipGuiAutoLaunchPending = false
-                skipGuiDirectLaunchActive = false
-                skipGuiVolumeOverrideHeld = true
-                skipGuiHandler.removeCallbacks(skipGuiAutoLaunchRunnable)
-                window.decorView.alpha = 1f
-
-                Log.i(TAG, "Skip GUI overridden by Volume Up; launcher remains visible.")
-                return true
-            }
-
-            if (skipGuiVolumeOverrideHeld) {
-                if (event.action == android.view.KeyEvent.ACTION_UP) {
-                    skipGuiVolumeOverrideHeld = false
-                }
-                return true
-            }
-        }
-
         return super.dispatchKeyEvent(event)
     }
 
     override fun onDestroy() {
         ui.launcher.LauncherUpdate.removeListener(updateListener)
         skipGuiHandler.removeCallbacks(skipGuiAutoLaunchRunnable)
+        skipGuiHandler.removeCallbacks(skipGuiRunGameRunnable)
         skipGuiAutoLaunchPending = false
         MyApp.app.removeLegacyUserStorageMigrationListener(legacyMigrationListener)
         legacyMigrationDialog?.dismiss()
@@ -376,14 +548,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun revealLauncherAfterSkipGui(reason: String) {
-        if (!skipGuiDirectLaunchActive && window.decorView.alpha >= 1f) {
+        if (!skipGuiDirectLaunchActive && skipGuiStartPanel == null) {
             return
         }
 
         skipGuiDirectLaunchActive = false
         skipGuiAutoLaunchPending = false
         skipGuiHandler.removeCallbacks(skipGuiAutoLaunchRunnable)
-        window.decorView.alpha = 1f
+        skipGuiHandler.removeCallbacks(skipGuiRunGameRunnable)
+        removeSkipGuiStartPanel()
         Log.i(TAG, "Skip GUI: launcher restored ($reason).")
     }
 
@@ -391,6 +564,9 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         // The game folder or language may have changed on another screen.
         refreshHome()
+        // "Skip launcher" may have been switched on the settings page.
+        if (launcherInitialized)
+            updateLauncherShortcut()
 
         // Migrate the legacy /storage/emulated/0/omw user tree after the
         // Activity has had a chance to request legacy game-file storage
@@ -668,6 +844,7 @@ class MainActivity : AppCompatActivity() {
 
         val intent = Intent(this@MainActivity, GameActivity::class.java)
         startActivity(intent)
+        gameLaunched = true
         finish()
     }
 
@@ -735,7 +912,8 @@ class MainActivity : AppCompatActivity() {
             val fallbackText = File(Constants.OPENMW_FALLBACK_CFG).readText()
             // Morrowind.ini names the bitmap fonts, which blur at sizes other than 16.
             // Without those lines the TrueType fonts from openmw.base.cfg apply.
-            fallback = if (PreferenceManager.getDefaultSharedPreferences(this).getBoolean("pref_truetype_fonts", false)) {
+            // The Korean font is a TrueType font, so Korean always uses them.
+            fallback = if (useTrueTypeFonts()) {
                 fallbackText.lines()
                     .filterNot { it.trim().startsWith("fallback=Fonts_Font_") }
                     .joinToString("\n")
@@ -816,11 +994,18 @@ class MainActivity : AppCompatActivity() {
                     append("content=${CheatsController.CONTENT_FILE}\n")
                 }
 
+                // Issue #22: Korean font (with Hangul) and Korean l10n for OpenMW's menus.
                 val fontPrefs = PreferenceManager.getDefaultSharedPreferences(this@MainActivity)
+                val koreanUi = KoreanSupport.installUi(this@MainActivity, KoreanSupport.koreanUi(fontPrefs))
+                if (koreanUi != null) {
+                    append("data=\"${koreanUi.absolutePath}\"\n")
+                }
+
                 val fontSize = FontSizeOverride.install(
                     this@MainActivity,
                     fontPrefs.getString("pref_font_size", "16")?.toIntOrNull() ?: 16,
-                    fontPrefs.getBoolean("pref_truetype_fonts", false)
+                    useTrueTypeFonts(),
+                    listOfNotNull(koreanUi?.let { File(it, "fonts") })
                 )
                 if (fontSize != null) {
                     append("data=\"${fontSize.absolutePath}\"\n")
@@ -839,6 +1024,29 @@ class MainActivity : AppCompatActivity() {
             Log.e(TAG, "Failed to generate openmw.cfg.", e)
             return false
         }
+    }
+
+    private fun useTrueTypeFonts(): Boolean {
+        val preferences = PreferenceManager.getDefaultSharedPreferences(this)
+        return preferences.getBoolean("pref_truetype_fonts", false) || KoreanSupport.koreanUi(preferences)
+    }
+
+    /** The value of [key] in [sectionName] of an INI-style file, or null. */
+    private fun readSettingsValue(file: File, sectionName: String, key: String): String? {
+        if (!file.isFile)
+            return null
+        var inSection = false
+        for (line in file.readLines()) {
+            val trimmed = line.trim()
+            if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                inSection = trimmed.equals("[$sectionName]", ignoreCase = true)
+                continue
+            }
+            val equals = trimmed.indexOf('=')
+            if (inSection && equals > 0 && trimmed.substring(0, equals).trim().equals(key, ignoreCase = true))
+                return trimmed.substring(equals + 1).trim()
+        }
+        return null
     }
 
     /**
@@ -2332,6 +2540,15 @@ class MainActivity : AppCompatActivity() {
                         "${displayWidth}x${displayHeight}"
                 )
 
+                // Issue #22: OpenMW's own menus in Korean while "Korean game text" is on.
+                val settingsFile = File(Constants.USER_CONFIG, "settings.cfg")
+                KoreanSupport.applyLocales(
+                    prefs,
+                    readSettingsValue(settingsFile, "General", "preferred locales")
+                ) { locales ->
+                    updateSettingsSection(settingsFile, "General", linkedMapOf("preferred locales" to locales))
+                }
+
                 // Written to settings.cfg so an older value there cannot override the launcher.
                 updateSettingsSection(
                     File(Constants.USER_CONFIG, "settings.cfg"),
@@ -2479,14 +2696,14 @@ class MainActivity : AppCompatActivity() {
                 ))
 
                 runOnUiThread {
-                    obtainFixedScreenResolution()
                     dialog?.dismiss()
-                    runGame()
+                    runGameAfterPreparation()
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to prepare OpenMW launch.", e)
                 runOnUiThread {
                     launchInProgress = false
+                    skipGuiLaunchCancelled = false
                     revealLauncherAfterSkipGui("launch preparation failed")
                     dialog?.dismiss()
                     AlertDialog.Builder(activity)
@@ -2784,6 +3001,16 @@ class MainActivity : AppCompatActivity() {
         private const val TAG = "OpenMW-Launcher"
         private const val PROJECT_URL = "https://github.com/Andiweli/OpenMW-Android"
         const val EXTRA_PLAY = "launcher_play"
+
+        // 0.51.0-24 Skip GUI start screen and "Open launcher" app shortcut.
+        const val ACTION_OPEN_LAUNCHER = "openmw.android.action.OPEN_LAUNCHER"
+        private const val SHORTCUT_OPEN_LAUNCHER = "open_launcher"
+        // Lets the start screen draw before the launch preparation starts.
+        private const val SKIP_GUI_PREPARE_DELAY_MS = 300L
+        // Minimum time the start screen is shown, so there is time to touch it.
+        private const val SKIP_GUI_MIN_VISIBLE_MS = 2000L
+        // GameActivity ends the process when it closes, so this stays true while the game runs.
+        private var gameLaunched = false
 
         // v11.x shared custom-resolution state. MouseCursor and GameActivity
         // both reference these fields, so they must remain in this companion.

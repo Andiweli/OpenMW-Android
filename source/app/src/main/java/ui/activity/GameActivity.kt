@@ -147,6 +147,10 @@ class GameActivity : SDLActivity() {
         Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
         // What "Always use best attack" compares (engine patch apply-android-best-attack.py).
         Os.setenv("OPENMW_BEST_ATTACK", prefs!!.getString("gs_best_attack_mode", "average") ?: "average", true)
+        // Issue #22: plugins read as UTF-8 (apply-android-utf8-content.py) and subtitles
+        // that stay while the voice plays (apply-android-voice-subtitles.py).
+        Os.setenv("OPENMW_UTF8_CONTENT_FILES", KoreanSupport.utf8PluginsEnv(prefs!!), true)
+        Os.setenv("OPENMW_SYNC_VOICE_SUBTITLES", KoreanSupport.voiceSyncEnv(prefs!!), true)
         //Os.setenv("OSG_NOTIFY_LEVEL", "FATAL", true) //hide osg errors for now, gl4es bug.
         
         val envline: String = PreferenceManager.getDefaultSharedPreferences(this).getString("envLine", "").toString()

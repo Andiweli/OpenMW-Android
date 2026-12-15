@@ -8,8 +8,8 @@ apply plugin: 'kotlin-android'
  * calibrated OMWFX chain together behind one build-time verification gate.
  */
 
-def openMwVersionCode = 5122
-def openMwAndroidVersionName = '0.51.0-22'
+def openMwVersionCode = 5124
+def openMwAndroidVersionName = '0.51.0-24'
 def versionFile = new File(
         project.rootDir,
         'app/src/main/assets/libopenmw/resources/version'
@@ -112,12 +112,14 @@ tasks.register('verifyOpenMwPayload') {
         }
 
         // Keep the native build tied to its generated digest. 0.51.0-22 adds
-        // -DNDEBUG/ThinLTO and the performance patch (tools/build-openmw-051-0522.sh).
-        def finalNativeShaFile = new File(project.rootDir, 'buildscripts/openmw-051-0522-libopenmw.sha256')
+        // -DNDEBUG/ThinLTO and the performance patch (tools/build-openmw-051-0522.sh);
+        // 0.51.0-23 adds the sun-ray eye point fix (tools/build-openmw-051-0523.sh),
+        // 0.51.0-24 the Korean patches of issue #22 (tools/build-openmw-051-0524.sh).
+        def finalNativeShaFile = new File(project.rootDir, 'buildscripts/openmw-051-0524-libopenmw.sha256')
         if (!finalNativeShaFile.isFile()) {
             throw new GradleException(
-                    'OpenMW 0.51.0-22 requires the rebuilt native library.\n' +
-                    'Run: powershell -ExecutionPolicy Bypass -File tools\\apply-openmw-051-patch50-performance.ps1'
+                    'OpenMW 0.51.0-24 requires the rebuilt native library.\n' +
+                    'Run: powershell -ExecutionPolicy Bypass -File tools\\apply-openmw-051-patch52-korean.ps1'
             )
         }
 
@@ -135,9 +137,38 @@ tasks.register('verifyOpenMwPayload') {
         if (!expectedNativeSha.equalsIgnoreCase(actualNativeSha)) {
             throw new GradleException(
                     'OpenMW 0.51 Android release native payload is stale.\n' +
-                    'Run: powershell -ExecutionPolicy Bypass -File tools\\apply-openmw-051-patch50-performance.ps1\n' +
+                    'Run: powershell -ExecutionPolicy Bypass -File tools\\apply-openmw-051-patch52-korean.ps1\n' +
                     'Expected SHA-256: ' + expectedNativeSha + '\n' +
                     'Actual SHA-256:   ' + actualNativeSha
+            )
+        }
+
+        // 0.51.0-23: gl4es with the linear shader preprocessor
+        // (buildscripts/patches/gl4es/apply-linear-preproc.py). The old per-token
+        // strcat made every shader conversion quadratic and froze the game.
+        def gl4esShaFile = new File(project.rootDir, 'buildscripts/gl4es-0523-libGL.sha256')
+        if (!gl4esShaFile.isFile()) {
+            throw new GradleException(
+                    'OpenMW 0.51.0-23 requires the rebuilt gl4es library.\n' +
+                    'Run: powershell -ExecutionPolicy Bypass -File tools\\apply-gl4es-0523-linear-preproc.ps1'
+            )
+        }
+        def expectedGl4esSha = gl4esShaFile.getText('UTF-8').trim().split(/\s+/)[0]
+        def gl4esDigest = java.security.MessageDigest.getInstance('SHA-256')
+        file('src/main/jniLibs/arm64-v8a/libGL.so').withInputStream { input ->
+            byte[] buffer = new byte[64 * 1024]
+            int count
+            while ((count = input.read(buffer)) > 0) {
+                gl4esDigest.update(buffer, 0, count)
+            }
+        }
+        def actualGl4esSha = gl4esDigest.digest().collect { String.format('%02x', it & 0xff) }.join()
+        if (!expectedGl4esSha.equalsIgnoreCase(actualGl4esSha)) {
+            throw new GradleException(
+                    'gl4es (libGL.so) is stale: the linear shader preprocessor is missing.\n' +
+                    'Run: powershell -ExecutionPolicy Bypass -File tools\\apply-gl4es-0523-linear-preproc.ps1\n' +
+                    'Expected SHA-256: ' + expectedGl4esSha + '\n' +
+                    'Actual SHA-256:   ' + actualGl4esSha
             )
         }
 
@@ -150,9 +181,9 @@ tasks.register('verifyOpenMwPayload') {
             )
         }
 
-        if (openMwVersionCode != 5122 || calculateVersion() != '0.51.0-22') {
+        if (openMwVersionCode != 5124 || calculateVersion() != '0.51.0-24') {
             throw new GradleException(
-                    'OpenMW Android release identity must be versionName 0.51.0-22 and versionCode 5122.'
+                    'OpenMW Android release identity must be versionName 0.51.0-24 and versionCode 5124.'
             )
         }
 
@@ -689,10 +720,12 @@ android {
                 srcDir "wrap/res"
             }
 
-            // Handheld mode and cheats scripts. Kept outside src/main/assets, which is generated and ignored.
+            // Handheld mode and cheats scripts, Korean font and menus (issue #22).
+            // Kept outside src/main/assets, which is generated and ignored.
             assets {
                 srcDir "src/main/handheld-assets"
                 srcDir "src/main/cheats-assets"
+                srcDir "src/main/korean-assets"
             }
 
             // Do not merge the generated upstream OMWFX VFS overlay.

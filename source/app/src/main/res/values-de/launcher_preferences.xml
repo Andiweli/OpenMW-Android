@@ -113,7 +113,15 @@
     <string name="pref_omw050_camera_listener_title">Kamera als Audio-Hörer</string>
     <string name="pref_omw050_camera_listener_summary">Ton wird von der Kamera aus gehört, nicht vom Spieler.</string>
     <string name="pref_skip_gui_title">Launcher-Oberfläche überspringen</string>
-    <string name="pref_skip_gui_summary">Startet direkt das Spiel. Lauter halten zeigt den Launcher.</string>
+    <string name="pref_skip_gui_summary">Startet direkt das Spiel. Zum Launcher: während des Ladens den Bildschirm berühren oder lange auf das App-Symbol drücken.</string>
+    <string name="pref_korean_ui_title">Koreanischer Spieltext</string>
+    <string name="pref_korean_ui_summary">Koreanische Schrift und koreanische OpenMW-Menüs für eine koreanische Übersetzung. Nutzt die TrueType-Schriften und etwa 130 MB mehr Speicher. Die Plugins der Übersetzung unten als UTF-8 markieren.</string>
+    <string name="pref_utf8_plugins_title">UTF-8-Plugins</string>
+    <string name="pref_utf8_plugins_note">Plugins, deren Texte als UTF-8 gespeichert sind, z. B. eine koreanische Übersetzung. Alle anderen Plugins nutzen den Zeichensatz oben.</string>
+    <string name="pref_utf8_plugins_none">Keine</string>
+    <string name="pref_utf8_plugins_empty">Keine Plugins aktiviert. Aktiviere die Übersetzung zuerst unter Mods.</string>
+    <string name="pref_voice_subtitles_sync_title">Untertitel bis Sprachende</string>
+    <string name="pref_voice_subtitles_sync_summary">Lässt den Untertitel einer gesprochenen Zeile stehen, bis die Stimme endet. Hilft bei Übersetzungen, deren Text kürzer ist als die englische Sprachausgabe. Untertitel müssen in den Spieloptionen an sein.</string>
     <string name="game_settings_game_mechanics_title">Gameplay</string>
     <string name="game_settings_visuals_title">Grafik</string>
     <string name="game_settings_shadows_title">Schatten</string>

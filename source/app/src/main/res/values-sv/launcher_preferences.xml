@@ -113,7 +113,15 @@
     <string name="pref_omw050_camera_listener_title">Kameran som ljudlyssnare</string>
     <string name="pref_omw050_camera_listener_summary">Ljud hörs från kameran, inte från spelaren.</string>
     <string name="pref_skip_gui_title">Hoppa över startprogrammets gränssnitt</string>
-    <string name="pref_skip_gui_summary">Startar spelet direkt. Håll ned Volym upp för startprogrammet.</string>
+    <string name="pref_skip_gui_summary">Startar spelet direkt. Öppna startprogrammet genom att trycka på skärmen under laddningen eller hålla in appikonen.</string>
+    <string name="pref_korean_ui_title">Koreansk speltext</string>
+    <string name="pref_korean_ui_summary">Koreanskt typsnitt och koreanska OpenMW-menyer för en koreansk översättning. Använder TrueType-typsnitten och cirka 130 MB mer minne. Markera översättningens plugins som UTF-8 nedan.</string>
+    <string name="pref_utf8_plugins_title">UTF-8-plugins</string>
+    <string name="pref_utf8_plugins_note">Plugins vars texter är sparade som UTF-8, till exempel en koreansk översättning. Alla andra plugins använder teckenuppsättningen ovan.</string>
+    <string name="pref_utf8_plugins_none">Inga</string>
+    <string name="pref_utf8_plugins_empty">Inga plugins är aktiverade. Aktivera översättningen under Moddar först.</string>
+    <string name="pref_voice_subtitles_sync_title">Undertexter tills rösten tystnar</string>
+    <string name="pref_voice_subtitles_sync_summary">Låter undertexten till en talad replik stå kvar tills rösten tystnar. Hjälper vid översättningar vars text är kortare än den engelska rösten. Undertexter måste vara på i spelets inställningar.</string>
     <string name="game_settings_game_mechanics_title">Spelmekanik</string>
     <string name="game_settings_visuals_title">Grafik</string>
     <string name="game_settings_shadows_title">Skuggor</string>

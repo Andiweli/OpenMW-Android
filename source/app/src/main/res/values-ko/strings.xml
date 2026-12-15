@@ -107,6 +107,9 @@
     <string name="resolution_native">기기 기본값</string>
     <string name="resolution_invalid">올바른 너비와 높이를 입력하세요.</string>
     <string name="launch_preparing">불러오는 중…</string>
+    <string name="skip_gui_start_hint">OpenMW를 불러오는 중입니다. 런처를 열려면 화면을 터치하세요.</string>
+    <string name="shortcut_open_launcher_short">런처</string>
+    <string name="shortcut_open_launcher_long">런처 열기</string>
     <string name="launch_preparing_game">OpenMW 준비 중…</string>
     <string name="launch_failed_title">OpenMW 실행 실패</string>
     <string name="launch_failed_unknown">OpenMW를 준비하는 중 알 수 없는 오류가 발생했습니다.</string>
@@ -254,7 +257,7 @@
     <string name="launcher_gs_animations_summary">이동 및 애니메이션</string>
     <string name="launcher_gs_interface_summary">글꼴, 도움말, 지도</string>
     <string name="launcher_gs_engine_summary">그라운드커버, 내비메시, 스레드</string>
-    <string name="launcher_gs_advanced_summary">세이브 폴더, 문자 인코딩, 치트, 시작 옵션</string>
+    <string name="launcher_gs_advanced_summary">세이브 폴더, 언어, 치트, 시작 옵션</string>
     <string name="launcher_auto_search">자동 탐색</string>
     <string name="launcher_auto_search_summary">모든 저장소 탐색…</string>
     <string name="launcher_auto_searching">모든 저장소에서 게임 데이터를 찾는 중…</string>

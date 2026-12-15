@@ -258,6 +258,9 @@
     <string name="resolution_native">Native</string>
     <string name="resolution_invalid">Please enter a valid width and height.</string>
     <string name="launch_preparing">Loading…</string>
+    <string name="skip_gui_start_hint">OpenMW is loading. Touch the screen to open the launcher.</string>
+    <string name="shortcut_open_launcher_short">Launcher</string>
+    <string name="shortcut_open_launcher_long">Open launcher</string>
     <string name="launch_preparing_game">Preparing OpenMW…</string>
     <string name="launch_failed_title">OpenMW launch failed</string>
     <string name="launch_failed_unknown">Unknown error while preparing OpenMW.</string>

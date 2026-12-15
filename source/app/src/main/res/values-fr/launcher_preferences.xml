@@ -113,7 +113,15 @@
     <string name="pref_omw050_camera_listener_title">Caméra comme auditeur audio</string>
     <string name="pref_omw050_camera_listener_summary">Le son est entendu depuis la caméra, pas le joueur.</string>
     <string name="pref_skip_gui_title">Ignorer l’interface du lanceur</string>
-    <string name="pref_skip_gui_summary">Lance directement le jeu. Maintenir Volume + affiche le lanceur.</string>
+    <string name="pref_skip_gui_summary">Lance directement le jeu. Pour ouvrir le lanceur, touchez l’écran pendant le chargement ou appuyez longuement sur l’icône de l’app.</string>
+    <string name="pref_korean_ui_title">Texte du jeu en coréen</string>
+    <string name="pref_korean_ui_summary">Police et menus OpenMW en coréen pour une traduction coréenne. Utilise les polices TrueType et environ 130 Mo de mémoire en plus. Marquez ci-dessous les plugins de la traduction comme UTF-8.</string>
+    <string name="pref_utf8_plugins_title">Plugins UTF-8</string>
+    <string name="pref_utf8_plugins_note">Plugins dont les textes sont enregistrés en UTF-8, par exemple une traduction coréenne. Tous les autres plugins utilisent le jeu de caractères ci-dessus.</string>
+    <string name="pref_utf8_plugins_none">Aucun</string>
+    <string name="pref_utf8_plugins_empty">Aucun plugin n’est activé. Activez d’abord la traduction dans Mods.</string>
+    <string name="pref_voice_subtitles_sync_title">Sous-titres jusqu’à la fin de la voix</string>
+    <string name="pref_voice_subtitles_sync_summary">Garde le sous-titre d’une réplique parlée à l’écran jusqu’à la fin de la voix. Utile pour les traductions dont le texte est plus court que la voix anglaise. Les sous-titres doivent être activés dans les options du jeu.</string>
     <string name="game_settings_game_mechanics_title">Gameplay</string>
     <string name="game_settings_visuals_title">Graphismes</string>
     <string name="game_settings_shadows_title">Ombres</string>

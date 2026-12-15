@@ -113,7 +113,15 @@
     <string name="pref_omw050_camera_listener_title">Camera as Audio Listener</string>
     <string name="pref_omw050_camera_listener_summary">Sound is heard from the camera, not the player.</string>
     <string name="pref_skip_gui_title">Skip Launcher GUI</string>
-    <string name="pref_skip_gui_summary">Starts the game directly. Hold Volume Up to see the launcher.</string>
+    <string name="pref_skip_gui_summary">Starts the game directly. To open the launcher, touch the screen while loading or long-press the app icon.</string>
+    <string name="pref_korean_ui_title">Korean game text</string>
+    <string name="pref_korean_ui_summary">Korean font and Korean OpenMW menus for a Korean translation. Uses the TrueType fonts and about 130 MB more memory. Mark the translation’s plugins as UTF-8 below.</string>
+    <string name="pref_utf8_plugins_title">UTF-8 plugins</string>
+    <string name="pref_utf8_plugins_note">Plugins whose texts are stored as UTF-8, such as a Korean translation. All other plugins use the character set above.</string>
+    <string name="pref_utf8_plugins_none">None</string>
+    <string name="pref_utf8_plugins_empty">No plugins are enabled. Enable the translation under Mods first.</string>
+    <string name="pref_voice_subtitles_sync_title">Subtitles follow the voice</string>
+    <string name="pref_voice_subtitles_sync_summary">Keeps the subtitle of a voiced line on screen until the voice ends. Helps with translations whose text is shorter than the English voice. Subtitles must be on in the game options.</string>
     <string name="game_settings_game_mechanics_title">Gameplay</string>
     <string name="game_settings_visuals_title">Visuals</string>
     <string name="game_settings_shadows_title">Shadows</string>
@@ -187,6 +195,8 @@
         <item>75 %</item>
         <item>67 %</item>
         <item>50 %</item>
+        <item>40 %</item>
+        <item>33 %</item>
     </string-array>
     <string-array name="pref_render_scale_values" translatable="false">
         <item>100</item>
@@ -194,5 +204,7 @@
         <item>75</item>
         <item>67</item>
         <item>50</item>
+        <item>40</item>
+        <item>33</item>
     </string-array>
 </resources>

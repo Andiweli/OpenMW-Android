@@ -113,7 +113,15 @@
     <string name="pref_omw050_camera_listener_title">Kamera jako punkt odsłuchu</string>
     <string name="pref_omw050_camera_listener_summary">Dźwięk słychać z pozycji kamery, nie gracza.</string>
     <string name="pref_skip_gui_title">Pomiń interfejs launchera</string>
-    <string name="pref_skip_gui_summary">Uruchamia grę od razu. Przytrzymaj „Głośność +”, aby zobaczyć launcher.</string>
+    <string name="pref_skip_gui_summary">Uruchamia grę od razu. Aby otworzyć launcher, dotknij ekranu podczas wczytywania lub przytrzymaj ikonę aplikacji.</string>
+    <string name="pref_korean_ui_title">Tekst gry po koreańsku</string>
+    <string name="pref_korean_ui_summary">Koreańska czcionka i koreańskie menu OpenMW dla koreańskiego tłumaczenia. Używa czcionek TrueType i ok. 130 MB więcej pamięci. Oznacz poniżej pluginy tłumaczenia jako UTF-8.</string>
+    <string name="pref_utf8_plugins_title">Pluginy UTF-8</string>
+    <string name="pref_utf8_plugins_note">Pluginy, których teksty są zapisane w UTF-8, np. koreańskie tłumaczenie. Wszystkie inne pluginy używają zestawu znaków powyżej.</string>
+    <string name="pref_utf8_plugins_none">Brak</string>
+    <string name="pref_utf8_plugins_empty">Żaden plugin nie jest włączony. Najpierw włącz tłumaczenie w Modach.</string>
+    <string name="pref_voice_subtitles_sync_title">Napisy do końca kwestii</string>
+    <string name="pref_voice_subtitles_sync_summary">Pozostawia napis mówionej kwestii na ekranie do końca nagrania. Przydaje się w tłumaczeniach, których tekst jest krótszy niż angielski głos. Napisy muszą być włączone w opcjach gry.</string>
     <string name="game_settings_game_mechanics_title">Rozgrywka</string>
     <string name="game_settings_visuals_title">Grafika</string>
     <string name="game_settings_shadows_title">Cienie</string>

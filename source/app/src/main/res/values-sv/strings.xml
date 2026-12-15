@@ -112,6 +112,9 @@
     <string name="resolution_native">Inbyggd</string>
     <string name="resolution_invalid">Ange en giltig bredd och höjd.</string>
     <string name="launch_preparing">Läser in…</string>
+    <string name="skip_gui_start_hint">OpenMW laddas. Tryck på skärmen för att öppna startprogrammet.</string>
+    <string name="shortcut_open_launcher_short">Startprogram</string>
+    <string name="shortcut_open_launcher_long">Öppna startprogrammet</string>
     <string name="launch_preparing_game">Förbereder OpenMW…</string>
     <string name="launch_failed_title">OpenMW kunde inte startas</string>
     <string name="launch_failed_unknown">Okänt fel när OpenMW förbereddes.</string>

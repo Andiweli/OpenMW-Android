@@ -31,6 +31,11 @@ import com.libopenmw.openmw.R
 import constants.Constants
 import file.UserDataLocation
 import java.io.File
+import mods.ModType
+import mods.ModsCollection
+import mods.ModsDatabaseOpenHelper
+import mods.ModsPaths
+import ui.activity.KoreanSupport
 
 /**
  * Game settings > Advanced: the saves folder, the game language, the in-game
@@ -52,7 +57,10 @@ class FragmentAdvancedSettings : PreferenceFragment(), OnSharedPreferenceChangeL
         }
         val view = ui.launcher.PreferencePageView(
             activity, preferenceScreen,
-            notes = mapOf("pref_user_data_dir" to getString(R.string.user_data_dir_hint))
+            notes = mapOf(
+                "pref_user_data_dir" to getString(R.string.user_data_dir_hint),
+                KoreanSupport.PREF_UTF8_PLUGINS to getString(R.string.pref_utf8_plugins_note)
+            )
         )
         page = view
         return view
@@ -80,6 +88,10 @@ class FragmentAdvancedSettings : PreferenceFragment(), OnSharedPreferenceChangeL
                 showUserDataDialog()
                 true
             }
+        }
+        findPreference(KoreanSupport.PREF_UTF8_PLUGINS)?.setOnPreferenceClickListener {
+            showUtf8PluginsDialog()
+            true
         }
         updateSummaries()
     }
@@ -109,7 +121,51 @@ class FragmentAdvancedSettings : PreferenceFragment(), OnSharedPreferenceChangeL
                 .getString(UserDataLocation.PREF_USER_DATA_DIR, "").orEmpty()
             preference.summary = if (path.isEmpty()) getString(R.string.user_data_dir_default_summary) else path
         }
+        findPreference(KoreanSupport.PREF_UTF8_PLUGINS)?.let { preference ->
+            val names = KoreanSupport.utf8Plugins(preferenceScreen.sharedPreferences)
+            preference.summary = if (names.isEmpty()) getString(R.string.pref_utf8_plugins_none) else names.joinToString(", ")
+        }
         page?.refresh()
+    }
+
+    /**
+     * Issue #22: choose the plugins the engine reads as UTF-8 (a Korean translation,
+     * for example). Lists the enabled plugins in load order, plus names chosen
+     * earlier that are no longer enabled, so they can be unticked.
+     */
+    private fun showUtf8PluginsDialog() {
+        val hostActivity = activity ?: return
+        val prefs = preferenceScreen.sharedPreferences
+        val selected = KoreanSupport.utf8Plugins(prefs)
+        val enabled = try {
+            ModsCollection(
+                ModType.Plugin,
+                ModsPaths.allDataDirectories(hostActivity),
+                ModsDatabaseOpenHelper.getInstance(hostActivity)
+            ).mods
+                .filter { it.enabled && KoreanSupport.canBeUtf8(it.filename) }
+                .sortedBy { it.order }
+                .map { it.filename }
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not list the plugins", e)
+            emptyList()
+        }
+        val names = enabled + selected.filter { name -> enabled.none { it.equals(name, ignoreCase = true) } }
+        if (names.isEmpty()) {
+            showMessage(getString(R.string.pref_utf8_plugins_title), getString(R.string.pref_utf8_plugins_empty))
+            return
+        }
+        val checked = BooleanArray(names.size) { i -> selected.any { it.equals(names[i], ignoreCase = true) } }
+        AlertDialog.Builder(hostActivity)
+            .setTitle(R.string.pref_utf8_plugins_title)
+            .setMultiChoiceItems(names.toTypedArray(), checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                prefs.edit()
+                    .putStringSet(KoreanSupport.PREF_UTF8_PLUGINS, names.filterIndexed { i, _ -> checked[i] }.toSet())
+                    .apply()
+            }
+            .show()
     }
 
     private fun showUserDataDialog() {

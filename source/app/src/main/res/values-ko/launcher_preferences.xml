@@ -113,7 +113,15 @@
     <string name="pref_omw050_camera_listener_title">카메라를 오디오 청취 위치로 사용</string>
     <string name="pref_omw050_camera_listener_summary">플레이어 대신 카메라 위치를 기준으로 소리를 듣습니다.</string>
     <string name="pref_skip_gui_title">런처 GUI 건너뛰기</string>
-    <string name="pref_skip_gui_summary">게임을 바로 시작합니다. 볼륨 높이기 버튼을 누르면 런처가 열립니다.</string>
+    <string name="pref_skip_gui_summary">게임을 바로 시작합니다. 런처를 열려면 로딩 중에 화면을 터치하거나 앱 아이콘을 길게 누르세요.</string>
+    <string name="pref_korean_ui_title">한국어 게임 텍스트</string>
+    <string name="pref_korean_ui_summary">한국어 번역을 위한 한국어 글꼴과 한국어 OpenMW 메뉴입니다. 트루타입 글꼴을 사용하며 메모리를 약 130MB 더 사용합니다. 아래에서 번역 플러그인을 UTF-8로 표시하세요.</string>
+    <string name="pref_utf8_plugins_title">UTF-8 플러그인</string>
+    <string name="pref_utf8_plugins_note">텍스트가 UTF-8로 저장된 플러그인입니다(예: 한국어 번역). 다른 모든 플러그인은 위의 문자 집합을 사용합니다.</string>
+    <string name="pref_utf8_plugins_none">없음</string>
+    <string name="pref_utf8_plugins_empty">활성화된 플러그인이 없습니다. 먼저 모드에서 번역을 활성화하세요.</string>
+    <string name="pref_voice_subtitles_sync_title">음성이 끝날 때까지 자막 표시</string>
+    <string name="pref_voice_subtitles_sync_summary">음성 대사의 자막을 음성이 끝날 때까지 화면에 표시합니다. 영어 음성보다 텍스트가 짧은 번역에 유용합니다. 게임 옵션에서 자막을 켜야 합니다.</string>
     <string name="game_settings_game_mechanics_title">게임플레이</string>
     <string name="game_settings_visuals_title">화면</string>
     <string name="game_settings_shadows_title">그림자</string>

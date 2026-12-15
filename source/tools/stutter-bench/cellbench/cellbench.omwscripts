@@ -1,0 +1,2 @@
+GLOBAL: scripts/cellbench/global.lua
+PLAYER: scripts/cellbench/player.lua

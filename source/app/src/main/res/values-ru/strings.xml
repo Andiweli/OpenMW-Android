@@ -112,6 +112,9 @@
     <string name="resolution_native">Родное</string>
     <string name="resolution_invalid">Введите корректные ширину и высоту.</string>
     <string name="launch_preparing">Загрузка…</string>
+    <string name="skip_gui_start_hint">OpenMW загружается. Коснитесь экрана, чтобы открыть лаунчер.</string>
+    <string name="shortcut_open_launcher_short">Лаунчер</string>
+    <string name="shortcut_open_launcher_long">Открыть лаунчер</string>
     <string name="launch_preparing_game">Подготовка OpenMW…</string>
     <string name="launch_failed_title">Не удалось запустить OpenMW</string>
     <string name="launch_failed_unknown">Неизвестная ошибка при подготовке OpenMW.</string>

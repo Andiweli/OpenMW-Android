@@ -112,6 +112,9 @@
     <string name="resolution_native">Natywna</string>
     <string name="resolution_invalid">Podaj prawidłową szerokość i wysokość.</string>
     <string name="launch_preparing">Wczytywanie…</string>
+    <string name="skip_gui_start_hint">OpenMW się wczytuje. Dotknij ekranu, aby otworzyć launcher.</string>
+    <string name="shortcut_open_launcher_short">Launcher</string>
+    <string name="shortcut_open_launcher_long">Otwórz launcher</string>
     <string name="launch_preparing_game">Przygotowywanie OpenMW…</string>
     <string name="launch_failed_title">Nie udało się uruchomić OpenMW</string>
     <string name="launch_failed_unknown">Nieznany błąd podczas przygotowywania OpenMW.</string>

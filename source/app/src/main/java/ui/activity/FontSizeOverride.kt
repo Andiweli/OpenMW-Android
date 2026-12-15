@@ -12,6 +12,9 @@ import kotlin.math.roundToInt
  * TrueType font definitions with a proportionally higher Resolution, placed in
  * a data folder so they override the ones in resources/vfs. Bitmap fonts have no
  * such property, so this only applies with TrueType fonts.
+ *
+ * Font folders in [install]'s overlays (the Korean fonts) replace the definitions
+ * of the same name, so the larger size keeps their extra characters.
  */
 object FontSizeOverride {
     private const val TAG = "FontSizeOverride"
@@ -21,7 +24,7 @@ object FontSizeOverride {
     fun engineSize(requested: Int): Int = requested.coerceIn(12, ENGINE_MAX)
 
     /** Returns the data folder to add to openmw.cfg, or null when none is needed. */
-    fun install(context: Context, requested: Int, trueType: Boolean): File? {
+    fun install(context: Context, requested: Int, trueType: Boolean, overlays: List<File> = emptyList()): File? {
         val root = File(context.filesDir, "fontsize")
         root.deleteRecursively()
         if (!trueType || requested <= ENGINE_MAX) {
@@ -33,9 +36,14 @@ object FontSizeOverride {
             if (!target.mkdirs()) {
                 throw IOException("Could not create ${target.absolutePath}")
             }
-            File(Constants.RESOURCES, "vfs/fonts")
-                .listFiles { file -> file.extension.equals("omwfont", ignoreCase = true) }
-                ?.forEach { font ->
+            // OpenMW looks files up case-insensitively; a later folder wins.
+            val fonts = linkedMapOf<String, File>()
+            (listOf(File(Constants.RESOURCES, "vfs/fonts")) + overlays).forEach { folder ->
+                folder.listFiles { file -> file.extension.equals("omwfont", ignoreCase = true) }
+                    ?.forEach { fonts[it.name.lowercase()] = it }
+            }
+            fonts.values
+                .forEach { font ->
                     val scaled = resolution.replace(font.readText()) { match ->
                         val value = (match.groupValues[2].toInt() * scale).roundToInt()
                         match.groupValues[1] + value + match.groupValues[3]

@@ -47,10 +47,16 @@ A long list of string checks runs before every build. Typical failures:
 - "permanent renderer patches and final release-log cleanup": the local
   `buildscripts/patches/openmw051-final/apply-android-runtime-baseline.py` is
   missing or differs from the repository version.
-- Native library SHA-256 mismatch: since 0.51.0-22 the gate checks
-  `buildscripts/openmw-051-0522-libopenmw.sha256`; run
-  `tools\apply-openmw-051-patch50-performance.ps1` (WSL, ~20-30 min) to rebuild
-  the engine and rewrite it.
+- Native library SHA-256 mismatch: since 0.51.0-24 the gate checks
+  `buildscripts/openmw-051-0524-libopenmw.sha256`; run
+  `tools\apply-openmw-051-patch52-korean.ps1` (WSL, a few minutes, rebuilds
+  only OpenMW with all patches up to Korean) to rebuild the engine and rewrite it. On a fresh build tree run
+  `tools\apply-openmw-051-patch50-performance.ps1` (~20-30 min, release flags
+  for Bullet/OSG/OpenMW) first.
+- gl4es SHA-256 mismatch: since 0.51.0-23 the gate also checks
+  `buildscripts/gl4es-0523-libGL.sha256`; run
+  `tools\apply-gl4es-0523-linear-preproc.ps1` (WSL, about a minute, rebuilds only
+  libGL.so).
 - `android_optics_051.omwfx`: OMWFX allows comments only inside `{ }` blocks;
   a comment at file level makes OpenMW silently skip the whole technique. The
   gate rejects that.
@@ -69,8 +75,11 @@ handheld radial menu and the cheat menu: `handheld-assets/.../l10n/OMWRadialMenu
 and `cheats-assets/.../l10n/OMWCheats` (`<locale>.yaml`).
 
 Game text encodings (launcher "Zeichenkodierung"): win1250, win1251, win1252.
-Languages outside these (Korean, Japanese, Chinese, Greek, ...) cannot be shown
-in-game yet; see issue #22 below.
+Since 0.51.0-24 single plugins can be read as UTF-8 ("UTF-8 plugins",
+`OPENMW_UTF8_CONTENT_FILES`), and "Korean game text" (`pref_korean_ui`) adds a
+Hangul font and Korean l10n for OpenMW's menus (see Patches 52-55). Other
+scripts (Japanese, Chinese, Greek, ...) would need their own font folder in the
+same way.
 
 ## Native engine patches
 
@@ -82,6 +91,11 @@ Engine changes are idempotent Python patchers in
 verification list). A matching tool `tools/apply-openmw-051-patchNN-*.ps1`
 rebuilds only the changed source file in WSL, strips the library, checks
 markers and updates the SHA files (copy the newest one as a template).
+
+gl4es (libGL.so) patches are separate: `buildscripts/patches/gl4es/*.py` in the
+`PATCH_COMMAND` of the gl4es ExternalProject in `buildscripts/CMakeLists.txt`
+(`apply-powervr-packed-depth-stencil.py`, `apply-linear-preproc.py`). Rebuild
+them with `tools/build-gl4es-0523.sh` (direct ndk-build, OpenMW untouched).
 
 Current Android patches beyond the baseline:
 - Patch 46 `apply-android-best-attack.py`: `OPENMW_BEST_ATTACK` = average / max
@@ -96,6 +110,33 @@ Current Android patches beyond the baseline:
   sun occlusion for `android_optics_051`; optional `OPENMW_ANDROID_PERF_LOG=1`
   (logcat `OpenMW-Perf`) and `OPENMW_ANDROID_SUN_RAY=bullet`. Native release
   flags are `-O3 -DNDEBUG` + ThinLTO (before 0.51.0-22 asserts were active).
+- Patch 51 `apply-android-sun-ray-view-0523.py` (0.51.0-23, tool
+  `tools/apply-openmw-051-patch51-sun-ray-view.ps1` → `tools/build-openmw-051-0523.sh`):
+  the 20 Hz OSG sun-occlusion ray sets the intersection visitor's eye point to
+  the camera. osgUtil leaves it at the world origin, and QuadTreeWorld picks
+  chunks for intersection visitors from that point, so after every cell grid
+  change the ray rebuilt an origin-centred object-paging/terrain/groundcover
+  chunk set on the main thread (335-380 ms hitches at about half the borders).
+- Patches 52-55, Korean (0.51.0-24, issue #22, contributed by munument1 in
+  PRs #24-#27, adapted; tool `tools/apply-openmw-051-patch52-korean.ps1` →
+  `tools/build-openmw-051-0524.sh`; docs `tools/UTF8-CONTENT.md`,
+  `KOREAN-TOPICS.md`, `VIDEO-SUBTITLES.md`, `VOICE-SUBTITLES.md`; host tests in
+  `tools/tests/`, run against a fresh tree from the tarball):
+  - 52 `apply-android-utf8-content.py` (+ `androidcontentencoding.hpp`):
+    `OPENMW_UTF8_CONTENT_FILES` = LF-separated plugin names read as UTF-8; all
+    other plugins keep the global encoding.
+  - 53 `apply-android-korean-topics.py`: Korean topic matching with particles
+    and endings, UTF-8-BOM .top/.mrk, .dsp captions, .jrn aliases, Hangul journal
+    index. Our changes: topics of 2+ syllables accept any Hangul tail (marker
+    `..._KOREAN_TOPICS_ANY_TAIL`), lazily built alias index in
+    Translation::Storage (`..._KOREAN_TOPIC_ALIAS_INDEX`), bounds check in
+    `MWList::onItemSelected`.
+  - 54 `apply-android-video-subtitles.py`: sibling UTF-8 `.srt` for videos.
+    Our changes: GUI-thread check (the menu video runs on its own thread),
+    `VFS::find` instead of get/try, caption escaped with `toTagsString`.
+  - 55 `apply-android-voice-subtitles.py`: `OPENMW_SYNC_VOICE_SUBTITLES=1`
+    keeps a voiced subtitle until the voice ends, at least the normal time.
+    Our changes: compile fix (`const auto` for the NotNullPtr), minimum time.
 
 Settings the launcher passes to the engine: environment variables set in
 `GameActivity` (`Os.setenv`), `settings.cfg` via `MainActivity`
@@ -118,6 +159,22 @@ that OpenMW 0.51 still reads that key.
   config (`settings.cfg`, user `openmw.cfg`, key bindings) lives in
   `<folder>/config` too.
 - Automatic game data search: `file/GameDataSearch.kt`.
+- Korean (since 0.51.0-24, `ui/activity/KoreanSupport.kt`, Game settings >
+  Advanced > Language): `pref_korean_ui` copies `src/main/korean-assets/korean-ui`
+  (Galmuri11.ttf, OFL; `.omwfont` definitions; `l10n/*/ko.yaml`) to
+  `files/korean-ui` (again only after an app update), adds it as `data=`, forces
+  TrueType (no `Fonts_Font_` fallback lines), lets `FontSizeOverride` scale the
+  Korean `.omwfont` files and sets `[General] preferred locales = ko,en` (the
+  previous value is restored when switched off). `pref_utf8_plugins` (string
+  set, chosen from the enabled plugins) and `pref_voice_subtitles_sync` become
+  the env vars of Patches 52 and 55 in `GameActivity`. Measured: ~130 MB more
+  PSS, ~0.7 s longer start.
+- "Skip launcher" (`pref_skip_gui`, since 0.51.0-24): `MainActivity` shows a
+  start screen while the game is prepared (at least 2 s); touch or any key
+  opens the launcher, the key's release is swallowed. While it is on, a dynamic
+  app shortcut "Open launcher" (`ACTION_OPEN_LAUNCHER`, CLEAR_TOP + SINGLE_TOP)
+  exists; with the game already running it just returns to the game, because
+  launcher and game share one process.
 
 ## Touch controls
 
@@ -136,18 +193,42 @@ purpose – the owner wants it that way.
   `-PopenmwTestIdSuffix=.perftest` installs side by side (release key is the
   owner's; uninstalling `com.ast.openmw` would delete saves).
 - Shadow map 8192 cost ~25 % fps; "Very High" is capped at 4096 (cubic PCF kept).
+- Render scale (`pref_render_scale`, `DisplayPacing.kt`): 100/85/75/67/50/40/33 %
+  (40 and 33 since 0.51.0-23). The automatic UI scaling is multiplied by the
+  same factor; OpenMW clamps `[GUI] scaling factor` at 0.5.
 - The bundled gl4es fork has no GLES3 backend (`LIBGL_ES` only 1/2).
 - The Bullet sun ray is ~25× cheaper but ignores foliage → kept opt-in only.
+- Shader stutter (measured 0.51.0-22): ~90 % of every shader freeze was gl4es'
+  own GLSL preprocessor appending each token with `strcat` (quadratic, run twice
+  per shader); the Adreno compile itself took 10–15 ms. Fixed in 0.51.0-23
+  (`apply-linear-preproc.py`, output byte-identical). Android's EGL shader
+  blob cache (`/data/user_de/0/<pkg>/code_cache/com.android.opengl.shaders_cache`)
+  stops growing after ~0.74 MB and gives no measurable benefit. Hitches that
+  repeat on a second visit leave the GL thread idle (cell loading), not shaders.
+- Cell-border hitches (measured 0.51.0-23): with groundcover on, OpenMW uses
+  QuadTreeWorld with object paging even when distant terrain is off. Any
+  scene-graph ray (castRay) builds terrain chunks for its own view if none
+  fits the new active grid, so per-frame rays must use the camera as eye point
+  (Patch 51). After the fix every border costs one 56-100 ms frame:
+  changeCellGrid (actors, physics, navmesh) ~25-45 ms, building the new
+  active-grid chunks ~15-25 ms, Lua `onObjectActive` of mods 10-35 ms.
+- Per-frame engine timings: add `OPENMW_OSG_STATS_FILE=<path>
+  OPENMW_OSG_STATS_LIST=times;resource` to the launcher's environment line
+  (without the list the file has no timings); `world_time_taken` contains
+  cell loading.
+- Stutter benchmark (`tools/stutter-bench/`): a Lua player/global script pair in the test app (noclip
+  flight Seyda Neen → Vivec, rain/ash/snow, all magic-effect VFX, everything
+  twice, per-phase `BENCH` lines in openmw.log, loaded via a user openmw.cfg
+  `data=`/`content=bench.omwscripts`); `simpleperf record --app` works on the
+  debuggable test build. `tools/stutter-bench/cellbench/` runs at ground level
+  and running speed across 12 cell borders (West Gash → Ald'ruhn).
 
 ## Open topics
 
-- **Issue #22 – Korean in-game:** waiting for a PR from munument1 (Korean fork).
-  Requested: opt-in UTF-8 decoding per content file (legacy encodings
-  unchanged, regression tests), Korean dialogue topic matching, subtitles/books,
-  a Hangul font with an open licence, Korean l10n for OpenMW's own menus
-  (OMWEngine, Interface, Calendar, OMWCamera, OMWCombat, OMWControls, OMWMusic,
-  OMWShaders). The translation addon itself stays outside the app. Our part: a
-  launcher setting to mark plugins as UTF-8, review, native rebuild.
+- **Issue #22 – Korean in-game:** built into 0.51.0-24 from munument1's PRs
+  #23-#27 (merged by hand with our fixes, see Patches 52-55 and the Launcher
+  section). The PRs themselves are not merged on GitHub; the owner closes them
+  and the issue. The translation addon stays outside the app.
 - **32-bit (armeabi-v7a):** possible (build scripts still know `--arch arm`),
   about 2–5 days of work; postponed by the owner.
 - **OUYA:** not pursued (OpenMW 0.51 needs NDK ≥ r26 / API 21, Tegra 3 too weak).

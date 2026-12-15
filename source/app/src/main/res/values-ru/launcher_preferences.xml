@@ -113,7 +113,15 @@
     <string name="pref_omw050_camera_listener_title">Камера как слушатель звука</string>
     <string name="pref_omw050_camera_listener_summary">Звук слышен от камеры, а не от игрока.</string>
     <string name="pref_skip_gui_title">Пропускать интерфейс лаунчера</string>
-    <string name="pref_skip_gui_summary">Сразу запускает игру. Удерживайте «Громкость +», чтобы открыть лаунчер.</string>
+    <string name="pref_skip_gui_summary">Сразу запускает игру. Чтобы открыть лаунчер, коснитесь экрана во время загрузки или удерживайте значок приложения.</string>
+    <string name="pref_korean_ui_title">Корейский текст игры</string>
+    <string name="pref_korean_ui_summary">Корейский шрифт и корейские меню OpenMW для корейского перевода. Использует шрифты TrueType и примерно на 130 МБ больше памяти. Отметьте ниже плагины перевода как UTF-8.</string>
+    <string name="pref_utf8_plugins_title">Плагины UTF-8</string>
+    <string name="pref_utf8_plugins_note">Плагины, тексты которых сохранены в UTF-8, например корейский перевод. Все остальные плагины используют кодировку выше.</string>
+    <string name="pref_utf8_plugins_none">Нет</string>
+    <string name="pref_utf8_plugins_empty">Нет включённых плагинов. Сначала включите перевод в разделе «Моды».</string>
+    <string name="pref_voice_subtitles_sync_title">Субтитры до конца реплики</string>
+    <string name="pref_voice_subtitles_sync_summary">Оставляет субтитр озвученной реплики на экране до конца голоса. Полезно для переводов, текст которых короче английской озвучки. Субтитры должны быть включены в настройках игры.</string>
     <string name="game_settings_game_mechanics_title">Игровой процесс</string>
     <string name="game_settings_visuals_title">Графика</string>
     <string name="game_settings_shadows_title">Тени</string>

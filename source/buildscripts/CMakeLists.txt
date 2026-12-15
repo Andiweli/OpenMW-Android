@@ -360,7 +360,8 @@ ExternalProject_Add(gl4es
         #URL_HASH ${GL4ES_HASH}
         DOWNLOAD_DIR ${download_dir}
 
-        PATCH_COMMAND python3 ${CMAKE_SOURCE_DIR}/patches/gl4es/apply-powervr-packed-depth-stencil.py <SOURCE_DIR>
+        PATCH_COMMAND python3 ${CMAKE_SOURCE_DIR}/patches/gl4es/apply-powervr-packed-depth-stencil.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/gl4es/apply-linear-preproc.py <SOURCE_DIR>
 
         BUILD_COMMAND ${wrapper_command} ndk-build
         ${COMMON_NDK_BUILD_FLAGS}
@@ -614,7 +615,12 @@ set(OPENMW_PATCH
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-graphics-followup4.py <SOURCE_DIR> &&
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-best-attack.py <SOURCE_DIR> &&
         python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-levelup-cancel.py <SOURCE_DIR> &&
-        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-performance-0522.py <SOURCE_DIR>
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-performance-0522.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-sun-ray-view-0523.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-utf8-content.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-korean-topics.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-video-subtitles.py <SOURCE_DIR> &&
+        python3 ${CMAKE_SOURCE_DIR}/patches/openmw051-final/apply-android-voice-subtitles.py <SOURCE_DIR>
 )
 ExternalProject_Add(openmw
         DEPENDS boost openal osg mygui ffmpeg sdl2 bullet lz4 luajit libicu

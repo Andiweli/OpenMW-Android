@@ -112,6 +112,9 @@
     <string name="resolution_native">Nativ</string>
     <string name="resolution_invalid">Bitte gib eine gültige Breite und Höhe ein.</string>
     <string name="launch_preparing">Wird geladen…</string>
+    <string name="skip_gui_start_hint">OpenMW lädt. Bildschirm berühren, um Launcher zu öffnen.</string>
+    <string name="shortcut_open_launcher_short">Launcher</string>
+    <string name="shortcut_open_launcher_long">Launcher öffnen</string>
     <string name="launch_preparing_game">OpenMW wird vorbereitet…</string>
     <string name="launch_failed_title">OpenMW konnte nicht gestartet werden</string>
     <string name="launch_failed_unknown">Unbekannter Fehler bei der Vorbereitung von OpenMW.</string>
@@ -261,7 +264,7 @@
     <string name="launcher_gs_animations_summary">Bewegung und mehr</string>
     <string name="launcher_gs_interface_summary">Schrift, Tooltips, Karte</string>
     <string name="launcher_gs_engine_summary">Bodenbewuchs, NavMesh, Threads</string>
-    <string name="launcher_gs_advanced_summary">Spielstände, Zeichenkodierung, Cheats, Startoptionen</string>
+    <string name="launcher_gs_advanced_summary">Spielstände, Sprache, Cheats, Startoptionen</string>
     <string name="launcher_auto_search">Automatisch</string>
     <string name="launcher_auto_search_summary">Alles durchsuchen…</string>
     <string name="launcher_auto_searching">Spieldaten werden auf allen Laufwerken gesucht…</string>
@@ -311,7 +314,7 @@
     <string name="launcher_group_onscreen">On-Screen Layout</string>
     <string name="launcher_group_sound">Ton-Optionen</string>
     <string name="launcher_group_saves">Spielstände</string>
-    <string name="launcher_group_language">Kodierung</string>
+    <string name="launcher_group_language">Sprache</string>
     <string name="launcher_group_cheats">Cheats</string>
     <string name="launcher_group_start">Start</string>
     <string name="pref_left_move_title">Bewegen mit</string>
