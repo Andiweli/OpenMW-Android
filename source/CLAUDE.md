@@ -1,6 +1,7 @@
 # OpenMW-Android – notes for Claude
 
-Android port of OpenMW 0.51.0 (Morrowind engine, upstream commit
+Android port of OpenMW 0.52.0 (Morrowind engine, upstream commit
+`6624b6b9355a58d3f6f79a629c9694d904dc1b3c`; up to 0.51.0-24 it was OpenMW 0.51.0,
 `f4bec41444214a7903bebd178389ca22ca13f646`) with its own launcher. This folder
 is the `source/` directory of https://github.com/Andiweli/OpenMW-Android; the
 owner keeps it locally as `E:\Development\Android\OpenMW\OpenMW-Android`.
@@ -12,7 +13,7 @@ owner keeps it locally as `E:\Development\Android\OpenMW\OpenMW-Android`.
 - Commit messages, changelogs and anything posted on GitHub are in **English**.
   No model names in commits.
 - After every change, give a short **English changelog** entry for the next
-  release (GitHub release notes format, `## OpenMW-Android 0.51.0-NN` + bullets).
+  release (GitHub release notes format, `## OpenMW-Android 0.52.0-N` + bullets).
 - When working remotely (not in this folder), the owner gets changes as a ZIP
   whose root folder is `OpenMW-Android/` (= this folder). Deleted files are
   listed in `ZU-LOESCHEN.txt`. When working directly in this folder, just edit.
@@ -38,21 +39,22 @@ owner keeps it locally as `E:\Development\Android\OpenMW\OpenMW-Android`.
 
 `app/build.gradle`: `openMwVersionCode` / `openMwAndroidVersionName`
 (lines ~11–12) **and** the identity check (lines ~149–151) must match, e.g.
-`5121` / `0.51.0-21`. Bump the version when a released version gets new
+`5201` / `0.52.0-1`. Bump the version when a released version gets new
 changes.
 
 ## Build gate (`verifyOpenMwPayload` in app/build.gradle)
 
 A long list of string checks runs before every build. Typical failures:
 - "permanent renderer patches and final release-log cleanup": the local
-  `buildscripts/patches/openmw051-final/apply-android-runtime-baseline.py` is
+  `buildscripts/patches/openmw052/apply-android-runtime-baseline.py` is
   missing or differs from the repository version.
-- Native library SHA-256 mismatch: since 0.51.0-24 the gate checks
-  `buildscripts/openmw-051-0524-libopenmw.sha256`; run
-  `tools\apply-openmw-051-patch52-korean.ps1` (WSL, a few minutes, rebuilds
-  only OpenMW with all patches up to Korean) to rebuild the engine and rewrite it. On a fresh build tree run
-  `tools\apply-openmw-051-patch50-performance.ps1` (~20-30 min, release flags
-  for Bullet/OSG/OpenMW) first.
+- Native library SHA-256 mismatch: the gate checks
+  `buildscripts/openmw-052-0001-libopenmw.sha256`; run
+  `tools\build-openmw-052.ps1` (see "Native engine build") to rebuild the engine
+  and rewrite it.
+- `openmw.base.cfg` must have exactly one `user-data=` line; OpenMW 0.52 brings
+  its own, and a second one stops the game with "option 'user-data' cannot be
+  specified more than once".
 - gl4es SHA-256 mismatch: since 0.51.0-23 the gate also checks
   `buildscripts/gl4es-0523-libGL.sha256`; run
   `tools\apply-gl4es-0523-linear-preproc.ps1` (WSL, about a minute, rebuilds only
@@ -81,23 +83,63 @@ Hangul font and Korean l10n for OpenMW's menus (see Patches 52-55). Other
 scripts (Japanese, Chinese, Greek, ...) would need their own font folder in the
 same way.
 
+## Native engine build (0.52)
+
+`powershell -ExecutionPolicy Bypass -File tools\build-openmw-052.ps1` does
+everything: it applies the patch chain to a fresh OpenMW 0.52.0 source copy,
+builds in WSL under `~/openmw052` (Linux disk, first run 30-40 min, later runs
+only what changed), and installs the stripped `libopenmw.so`, the symbols
+(`buildscripts/symbols`), the engine resources (`app/src/main/assets/libopenmw`)
+and the SHA file. Log: `buildscripts/openmw-052-0001-openmw.log`. The third-party
+libraries (`buildscripts/prefix/arm64`) and the NDK r26b are the 0.51 ones and
+are copied once. The 0.51 build tree and `buildscripts/patches/openmw051-final`
+stay unchanged (the 0.51 tools still work on them).
+
 ## Native engine patches
 
-Engine changes are idempotent Python patchers in
-`buildscripts/patches/openmw051-final/` (exact anchor, a unique marker comment
-`OPENMW_ANDROID_051_...`, `#ifdef ANDROID`). Each new patcher is added to the
-`OPENMW_PATCH` chain in `buildscripts/CMakeLists.txt` **and** to
-`tools/prepare-openmw-051-runtime.ps1` (variable, required list, chain,
-verification list). A matching tool `tools/apply-openmw-051-patchNN-*.ps1`
-rebuilds only the changed source file in WSL, strips the library, checks
-markers and updates the SHA files (copy the newest one as a template).
+Engine changes are Python patchers in `buildscripts/patches/openmw052/` (exact
+anchor, a unique marker comment `OPENMW_ANDROID_052_...`, `#ifdef ANDROID`).
+**`apply-all.sh` in that folder is the only list of the patch chain**; the CMake
+superbuild and the build tool both call it. It needs an unpatched tree and
+leaves a finished one alone. A new patcher goes at the end of its list, and the
+"already applied" check at the top must look for the marker of the last one.
+The GLES2 shader problems that only show on a phone: `glEnablei`, float depth
+targets and depth blits do not exist, and `openmw.log` shows them as "FBO setup
+failed" or as warnings repeated thousands of times.
 
 gl4es (libGL.so) patches are separate: `buildscripts/patches/gl4es/*.py` in the
 `PATCH_COMMAND` of the gl4es ExternalProject in `buildscripts/CMakeLists.txt`
 (`apply-powervr-packed-depth-stencil.py`, `apply-linear-preproc.py`). Rebuild
 them with `tools/build-gl4es-0523.sh` (direct ndk-build, OpenMW untouched).
 
-Current Android patches beyond the baseline:
+Changes from 0.51 to 0.52: Patch 51 and `0002-static-osg-link.patch` are gone
+(0.52 fixes the sun ray view itself), as are the old fog and wet-world water
+patches (0.52 has its own `uniform Fog fog` and refracts from a copy of the
+opaque scene). `apply-android-gl4es-core-inline.py` was rewritten: gl4es cannot
+link the helper shader objects, so all light/view helpers are inlined. New:
+- Patch 56 `apply-android-build-052.py`: builds with SDL 2.0.22 (0.52 asks for
+  2.26) and NDK r26.
+- Patch 57 `apply-android-shadow-receiver.py`: installs the released shadow
+  receiver pair from `openmw052/shaders/` (grazing angle fix, cubic PCF), which
+  0.51 had only in the app assets.
+- Patch 58 `apply-android-opaque-depth.py`: water, soft particles and distortion
+  read a copy of the opaque scene. gl4es' `glBlitFramebuffer` drops depth and
+  left the colour target at its clear colour (water looked like plain fog), so
+  both copies are drawn with a fullscreen triangle, depth as packed RGBA8;
+  skipped while nothing reads them. Also projective water screen coordinates.
+- Patch 59 `apply-android-gles2-state.py`: water reflection with
+  `GL_DEPTH24_STENCIL8` (0.52 asks for a float depth target, "FBO status=
+  0x8cd6"), no `glEnablei` in terrain passes (it logged a warning for every
+  draw call, 130,000 in 40 s).
+
+Shaders are read from the user folder at run time
+(`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private
+copy; the launcher restores them from the APK at every start.
+
+Clustered lighting needs GLSL 430 and stays off on Android.
+
+Current Android patches beyond the baseline (numbers and names from 0.51, all
+still applied in 0.52 except 51):
 - Patch 46 `apply-android-best-attack.py`: `OPENMW_BEST_ATTACK` = average / max
   / min (launcher: Gameplay > Combat > "Best attack by").
 - Patch 47 `apply-android-levelup-cancel.py`: controller B closes the level-up
@@ -117,6 +159,7 @@ Current Android patches beyond the baseline:
   chunks for intersection visitors from that point, so after every cell grid
   change the ray rebuilt an origin-centred object-paging/terrain/groundcover
   chunk set on the main thread (335-380 ms hitches at about half the borders).
+  **Not in 0.52:** OpenMW does this itself now.
 - Patches 52-55, Korean (0.51.0-24, issue #22, contributed by munument1 in
   PRs #24-#27, adapted; tool `tools/apply-openmw-051-patch52-korean.ps1` →
   `tools/build-openmw-051-0524.sh`; docs `tools/UTF8-CONTENT.md`,
@@ -143,7 +186,9 @@ Settings the launcher passes to the engine: environment variables set in
 (`configureDefaultsBin`, `updateSettingsSection`), and Lua settings storage via
 `ui/activity/LuaSettingsController.kt` (e.g. Toggle sneak, which OpenMW 0.51
 keeps in Lua, not in settings.cfg). Before adding a launcher setting, check
-that OpenMW 0.51 still reads that key.
+that the current OpenMW still reads that key (`files/settings-default.cfg`).
+Preference and migration keys with `omw051` in the name keep that name, so the
+settings of existing users survive the update.
 
 ## Launcher (Kotlin)
 
@@ -185,7 +230,31 @@ stick / free / fixed), `RightLook.kt` (right stick or swipe area). Layout editor
 `ui/activity/ConfigureControls.kt`. Handheld mode hides the touch overlay on
 purpose – the owner wants it that way.
 
-## Performance notes (measured 0.51.0-22, Retroid Pocket Flip 2 / Adreno 650)
+## Performance notes (Retroid Pocket Flip 2 / Adreno 650)
+
+0.52.0-1 against 0.51.0-24 (24.12.2026, same save, mods and settings, shadows
+"high", OMWFX on, 60 fps cap; `tools/stutter-bench/`):
+
+| View (fps) | 0.51 1080p | 0.52 1080p | 0.51 50 % | 0.52 50 % |
+|---|---|---|---|---|
+| Seyda Neen water | 23.3 | 36.4 | 27.3 | 47.1 |
+| Balmora day | 34.4 | 45.4 | 42.5 | 54.2 |
+| Seyda Neen sunset | 27.5 | 36.6 | 34.6 | 50.6 |
+| Vivec | 30.0 | 42.9 | 34.2 | 46.2 |
+| Underwater | 26.5 | 34.5 | 32.6 | 53.1 |
+| Balmora night | 33.5 | 45.4 | 41.0 | 50.2 |
+| Seyda Neen rain | 16.7 | 25.9 | 19.8 | 37.4 |
+| Balmora temple | 60 | 60 | 60 | 60 |
+
+- Likely reason (not profiled): 0.52 no longer renders the world a second time
+  for the water refraction.
+- `cellbench` (960x540): 55.7 -> 59.8 fps, the same number of hitches (15 over
+  50 ms, 3 over 100 ms), longest 347 -> 191 ms.
+- `bench` (960x540): route 40 -> 55 fps, weather 31 -> 48 fps, hitches over 50 ms
+  on the route 29 -> 13 (both passes). Two magic effects attached to the player
+  cost one frame of 90-140 ms in 0.52 (0.51: at most 54 ms); not examined.
+
+Measured with 0.51.0-22/-23:
 
 - The game is GPU-bound even at 854×480 (shadows + water reflections), so CPU
   savings rarely change fps. Measure on device before optimising.

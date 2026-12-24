@@ -222,14 +222,15 @@ if [[ $DEPLOY_RESOURCES = "true" ]]; then
 	# Do not strip every data= line as the old CaveBros pipeline did; remove
 	# only data-local and preserve the internal vfs-mw entry. MainActivity
 	# rewrites it to the writable Android resource mirror at runtime.
-	grep -v '^data-local=' "$SRC/openmw.cfg" >> "$DST/openmw/openmw.base.cfg"
+	# app/openmw.base.cfg brings its own user-data line; OpenMW allows only one.
+	grep -v -e '^data-local=' -e '^user-data=' "$SRC/openmw.cfg" >> "$DST/openmw/openmw.base.cfg"
 	cat "$DIR/../app/openmw.base.cfg" >> "$DST/openmw/openmw.base.cfg"
 
 	# Immutable engine marker consumed by app/build.gradle. Prevents accidentally
-	# packaging a stale pre-0.51 libopenmw.so after this upgrade.
+	# packaging a stale pre-0.52 libopenmw.so after this upgrade.
 	cat > "$DST/openmw/openmw-engine-version.txt" <<'EOF'
-OpenMW 0.51.0 Final
-commit=f4bec41444214a7903bebd178389ca22ca13f646
+OpenMW 0.52.0 Final
+commit=6624b6b9355a58d3f6f79a629c9694d904dc1b3c
 EOF
 
 	# licensing info

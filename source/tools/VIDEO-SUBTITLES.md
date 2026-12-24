@@ -1,4 +1,4 @@
-# Optional UTF-8 SRT video subtitles (OpenMW 0.51)
+# Optional UTF-8 SRT video subtitles (OpenMW 0.52)
 
 Ports the KR15 video subtitle patch independently of the Korean locale and
 content-decoding changes. When a video has a sibling .srt in the virtual
@@ -16,10 +16,10 @@ or language-selection system.
 
 ## Validation
 
-Apply the patch to a disposable pinned OpenMW 0.51 checkout and compile
+Apply the patch to a disposable pinned OpenMW 0.52 checkout and compile
 the actual parser header:
 
-    python3 source/buildscripts/patches/openmw051-final/apply-android-video-subtitles.py /path/to/openmw
+    python3 source/buildscripts/patches/openmw052/apply-android-video-subtitles.py /path/to/openmw
     g++ -std=c++20 -Wall -Wextra -Werror -I /path/to/openmw source/tools/tests/video_subtitles_test.cpp -o video_subtitles_test
     ./video_subtitles_test
 

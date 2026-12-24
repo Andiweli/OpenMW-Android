@@ -1,6 +1,6 @@
 # Optional Korean OpenMW UI resources (#22)
 
-The `korean-ui` Android asset directory is a resource-only VFS overlay. It contains the eight requested OpenMW 0.51.0 localization contexts, the unmodified Galmuri11 2.404 font under SIL OFL 1.1, the license, and two MyGUI font definitions. It contains no game records, translation plugin, Bethesda data, or engine code.
+The `korean-ui` Android asset directory is a resource-only VFS overlay. It contains the eight requested OpenMW 0.52.0 localization contexts, the unmodified Galmuri11 2.404 font under SIL OFL 1.1, the license, and two MyGUI font definitions. It contains no game records, translation plugin, Bethesda data, or engine code.
 
 ## Launcher integration contract
 
@@ -12,4 +12,4 @@ This PR packages the resources only; activation and locale/UTF-8 selection are s
 
 Galmuri11.ttf is the original 5,376,428-byte font, already used by the KR15 translation pack. Its two definitions cover 11,743 codepoints each, including all 11,172 precomposed Hangul syllables and 94 compatibility jamo. Other locales do not need to load either of these definitions. Font atlas memory at different resolutions is not measured yet; avoid enabling them by default for other locales. The font is not relicensed under the engine license. See `korean-ui/fonts/Galmuri11-OFL-1.1.md`.
 
-Validation against pinned OpenMW 0.51.0 (`f4bec41444214a7903bebd178389ca22ca13f646`): all 456 localization keys match English; ICU argument names/counts match, YAML has no duplicate keys, and every codepoint requested in the font definitions exists in the font cmap. These are static asset checks, not an Android build or runtime memory/visual test.
+Validation against pinned OpenMW 0.52.0 (`6624b6b9355a58d3f6f79a629c9694d904dc1b3c`): all 479 localization keys match English; ICU argument names/counts match, YAML has no duplicate keys, and every codepoint requested in the font definitions exists in the font cmap. These are static asset checks, not an Android build or runtime memory/visual test.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run host regression tests against a patched, pinned OpenMW 0.51 source tree.
+"""Run host regression tests against a patched, pinned OpenMW 0.52 source tree.
 
 The optional ESMReader integration test needs configured OpenSceneGraph
 headers. No Android SDK, game data or proprietary assets are used.
@@ -15,13 +15,13 @@ import tempfile
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("engine", type=Path, help="disposable OpenMW 0.51 source directory")
+    parser.add_argument("engine", type=Path, help="disposable OpenMW 0.52 source directory")
     parser.add_argument("--cxx", default="g++", help="C++20 compiler (GCC/Clang)")
     parser.add_argument("--osg-include", type=Path, help="configured OpenSceneGraph include directory")
     args = parser.parse_args()
     root = args.engine.resolve()
     here = Path(__file__).resolve().parent
-    patch = here.parent.parent / "buildscripts/patches/openmw051-final/apply-android-utf8-content.py"
+    patch = here.parent.parent / "buildscripts/patches/openmw052/apply-android-utf8-content.py"
     changed = [root / "components/esm3" / name for name in
                ("esmreader.cpp", "esmreader.hpp", "androidcontentencoding.hpp")]
 

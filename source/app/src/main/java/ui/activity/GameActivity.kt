@@ -107,8 +107,8 @@ class GameActivity : SDLActivity() {
         System.loadLibrary("openal")
         System.loadLibrary("SDL2")
 
-        // OPENMW_ANDROID_051_LAUNCHER_AUDIT_V1
-        // OpenMW 0.51 final and this port's GL4ES/OMWFX compatibility shaders
+        // OPENMW_ANDROID_052_LAUNCHER_AUDIT_V1
+        // OpenMW 0.52 final and this port's GL4ES/OMWFX compatibility shaders
         // use the GLES2 backend. The old GLES1 launcher selector is a CaveBros
         // legacy path and is no longer exposed.
         try {

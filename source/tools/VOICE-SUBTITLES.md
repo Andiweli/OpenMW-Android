@@ -25,7 +25,7 @@ The patch does not depend on the other localization PRs.
 
 ## Host tests
 
-    python source/buildscripts/patches/openmw051-final/apply-android-voice-subtitles.py /path/to/disposable/openmw
+    python source/buildscripts/patches/openmw052/apply-android-voice-subtitles.py /path/to/disposable/openmw
     python source/tools/tests/run-voice-subtitle-tests.py /path/to/disposable/openmw
 
 35 checks passed with the actual pinned KeywordSearch/Translation::Storage

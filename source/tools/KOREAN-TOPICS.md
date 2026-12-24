@@ -1,7 +1,7 @@
 # Korean dialogue topics and journal index (#22)
 
 This patch ports the existing KR15 topic support to the pinned OpenMW
-0.51.0 source (f4bec41444214a7903bebd178389ca22ca13f646). It does not
+0.52.0 source (6624b6b9355a58d3f6f79a629c9694d904dc1b3c). It does not
 require any modifications to the translation plugins or their existing
 sidecar files.
 
@@ -41,7 +41,7 @@ the Korean initial-index helper. Use an untouched pinned source tree and
 a disposable copy to run it:
 
 ```sh
-python source/buildscripts/patches/openmw051-final/apply-android-korean-topics.py /path/to/patched-copy
+python source/buildscripts/patches/openmw052/apply-android-korean-topics.py /path/to/patched-copy
 python source/tools/tests/run-korean-topic-tests.py /path/to/stock /path/to/patched-copy
 ```
 

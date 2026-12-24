@@ -21,6 +21,16 @@ pass the same content once it is cached. `simpleperf record --app
 com.ast.openmw.perftest` works on the debuggable build; the `BENCH PHASE ...
 realtime=` values use the same clock as simpleperf sample times.
 
+## Fixed-view benchmark (`viewbench/`)
+
+Shows the same eight views in every version (Seyda Neen water, Balmora day and
+night, sunset, Vivec, underwater, rain, the Balmora interior with the most
+lights), 5 s to settle and 5 s to measure each, then quits; about two minutes.
+Copy `viewbench/` to `.../files/viewbench` and use `content=viewbench.omwscripts`.
+`VBENCH SUMMARY <view> fps=...` has the frame rate; take a screenshot
+(`adb exec-out screencap -p`) while the last line is `VBENCH SHOT <view>` to
+compare two versions side by side.
+
 ## Cell-crossing benchmark (`cellbench/`)
 
 Runs close to the ground at a normal running speed (about 350 units/s) from the

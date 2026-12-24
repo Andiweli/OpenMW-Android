@@ -247,7 +247,7 @@ class FragmentGameSettingsPage : PreferenceFragment(), OnSharedPreferenceChangeL
             updatePreference(preferenceScreen.sharedPreferences, "gs_use_additional_animation_sources")
 
         if (pageResource == R.xml.gs_engine) {
-            // OPENMW_ANDROID_051_LAUNCHER_AUDIT_V1
+            // OPENMW_ANDROID_052_LAUNCHER_AUDIT_V1
             updatePreference(preferenceScreen.sharedPreferences, "gs_build_navmesh")
 
             normalizeFloatPreference("gs_groundcover_density", 0.0f, 1.0f, 1.0f, 2)

@@ -2,14 +2,14 @@ apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 
 /*
- * OpenMW 0.51.0 Android final release baseline
+ * OpenMW 0.52.0 Android release baseline
  *
  * Keeps the tested ARM64 runtime, Android launcher settings, shadows and
  * calibrated OMWFX chain together behind one build-time verification gate.
  */
 
-def openMwVersionCode = 5124
-def openMwAndroidVersionName = '0.51.0-24'
+def openMwVersionCode = 5201
+def openMwAndroidVersionName = '0.52.0-1'
 def versionFile = new File(
         project.rootDir,
         'app/src/main/assets/libopenmw/resources/version'
@@ -24,7 +24,7 @@ def calculateVersion = {
             engineVersion = firstLine.trim()
         }
     }
-    return engineVersion == '0.51.0' ? openMwAndroidVersionName : engineVersion
+    return engineVersion == '0.52.0' ? openMwAndroidVersionName : engineVersion
 }
 
 // The final release deliberately supports ARM64 only.
@@ -80,7 +80,7 @@ tasks.register('removeRetiredWaterAssets', Delete) {
 tasks.register('verifyOpenMwPayload') {
     dependsOn tasks.named('removeRetiredWaterAssets')
     group = 'verification'
-    description = 'Checks the consolidated OpenMW 0.51.0 Android final release payload.'
+    description = 'Checks the consolidated OpenMW 0.52.0 Android release payload.'
 
     doLast {
         def missing = requiredOpenMwPayload.findAll { !it.exists() }
@@ -90,36 +90,34 @@ tasks.register('verifyOpenMwPayload') {
             }.join('\n - ')
 
             throw new GradleException(
-                    'OpenMW 0.51 runtime payload is missing.\n' +
-                    'Build it first with tools\\build-openmw-051-runtime.ps1.\n\n' +
+                    'OpenMW 0.52 runtime payload is missing.\n' +
+                    'Build it first with tools\\build-openmw-052.ps1.\n\n' +
                     'Missing files:\n - ' + relativeMissing
             )
         }
 
         def engineMarkerFile = file('src/main/assets/libopenmw/openmw/openmw-engine-version.txt')
         def engineMarker = engineMarkerFile.getText('UTF-8').replace('\r\n', '\n').trim()
-        def requiredFinalCommit = 'f4bec41444214a7903bebd178389ca22ca13f646'
-        def expectedEngineMarker = 'OpenMW 0.51.0 Final\ncommit=' + requiredFinalCommit
+        def requiredFinalCommit = '6624b6b9355a58d3f6f79a629c9694d904dc1b3c'
+        def expectedEngineMarker = 'OpenMW 0.52.0 Final\ncommit=' + requiredFinalCommit
 
         if (engineMarker != expectedEngineMarker) {
             def printableMarker = engineMarker.replace('\n', ' | ')
             throw new GradleException(
-                    'The native payload is not the pinned OpenMW 0.51.0 Final runtime gate.\n' +
-                    'Run tools\\build-openmw-051-runtime.ps1 before assembling the APK.\n' +
+                    'The native payload is not the pinned OpenMW 0.52.0 Final runtime gate.\n' +
+                    'Run tools\\build-openmw-052.ps1 before assembling the APK.\n' +
                     'Expected marker: ' + expectedEngineMarker.replace('\n', ' | ') + '\n' +
                     'Actual marker:   ' + printableMarker
             )
         }
 
-        // Keep the native build tied to its generated digest. 0.51.0-22 adds
-        // -DNDEBUG/ThinLTO and the performance patch (tools/build-openmw-051-0522.sh);
-        // 0.51.0-23 adds the sun-ray eye point fix (tools/build-openmw-051-0523.sh),
-        // 0.51.0-24 the Korean patches of issue #22 (tools/build-openmw-051-0524.sh).
-        def finalNativeShaFile = new File(project.rootDir, 'buildscripts/openmw-051-0524-libopenmw.sha256')
+        // Keep the native build tied to its generated digest
+        // (tools/build-openmw-052.ps1 rebuilds the engine and rewrites it).
+        def finalNativeShaFile = new File(project.rootDir, 'buildscripts/openmw-052-0001-libopenmw.sha256')
         if (!finalNativeShaFile.isFile()) {
             throw new GradleException(
-                    'OpenMW 0.51.0-24 requires the rebuilt native library.\n' +
-                    'Run: powershell -ExecutionPolicy Bypass -File tools\\apply-openmw-051-patch52-korean.ps1'
+                    'OpenMW 0.52.0 requires the rebuilt native library.\n' +
+                    'Run: powershell -ExecutionPolicy Bypass -File tools\\build-openmw-052.ps1'
             )
         }
 
@@ -136,8 +134,8 @@ tasks.register('verifyOpenMwPayload') {
         def actualNativeSha = digest.digest().collect { String.format('%02x', it & 0xff) }.join()
         if (!expectedNativeSha.equalsIgnoreCase(actualNativeSha)) {
             throw new GradleException(
-                    'OpenMW 0.51 Android release native payload is stale.\n' +
-                    'Run: powershell -ExecutionPolicy Bypass -File tools\\apply-openmw-051-patch52-korean.ps1\n' +
+                    'OpenMW 0.52 Android release native payload is stale.\n' +
+                    'Run: powershell -ExecutionPolicy Bypass -File tools\\build-openmw-052.ps1\n' +
                     'Expected SHA-256: ' + expectedNativeSha + '\n' +
                     'Actual SHA-256:   ' + actualNativeSha
             )
@@ -149,7 +147,7 @@ tasks.register('verifyOpenMwPayload') {
         def gl4esShaFile = new File(project.rootDir, 'buildscripts/gl4es-0523-libGL.sha256')
         if (!gl4esShaFile.isFile()) {
             throw new GradleException(
-                    'OpenMW 0.51.0-23 requires the rebuilt gl4es library.\n' +
+                    'OpenMW-Android requires the rebuilt gl4es library (0.51.0-23 or newer).\n' +
                     'Run: powershell -ExecutionPolicy Bypass -File tools\\apply-gl4es-0523-linear-preproc.ps1'
             )
         }
@@ -174,31 +172,40 @@ tasks.register('verifyOpenMwPayload') {
 
         def resourceVersion = file('src/main/assets/libopenmw/resources/version')
                 .getText('UTF-8').trim()
-        if (!resourceVersion.startsWith('0.51.0')) {
+        if (!resourceVersion.startsWith('0.52.0')) {
             throw new GradleException(
-                    'OpenMW resources are not from 0.51.0 Final. Actual resources/version: ' +
+                    'OpenMW resources are not from 0.52.0 Final. Actual resources/version: ' +
                     resourceVersion
             )
         }
 
-        if (openMwVersionCode != 5124 || calculateVersion() != '0.51.0-24') {
+        def baseCfgLines = file('src/main/assets/libopenmw/openmw/openmw.base.cfg').readLines('UTF-8')
+        if (baseCfgLines.count { it.startsWith('user-data=') } != 1 ||
+                !baseCfgLines.any { it.startsWith('data=') && it.contains('resources/vfs-mw') }) {
             throw new GradleException(
-                    'OpenMW Android release identity must be versionName 0.51.0-24 and versionCode 5124.'
+                    'openmw.base.cfg needs exactly one user-data line and the internal resources/vfs-mw path.\n' +
+                    'Run: powershell -ExecutionPolicy Bypass -File tools\\build-openmw-052.ps1'
+            )
+        }
+
+        if (openMwVersionCode != 5201 || calculateVersion() != '0.52.0-1') {
+            throw new GradleException(
+                    'OpenMW Android release identity must be versionName 0.52.0-1 and versionCode 5201.'
             )
         }
 
         def launcherMainActivity = file('src/main/java/ui/activity/MainActivity.kt').getText('UTF-8')
-        // OPENMW_ANDROID_051_GRAZING_SHADOW_LAUNCHER_SYNC_BUILD_GATE_V2
+        // OPENMW_ANDROID_052_GRAZING_SHADOW_LAUNCHER_SYNC_BUILD_GATE_V2
         if (!launcherMainActivity.contains('"shaders/compatibility/shadows_vertex.glsl"') ||
-                !launcherMainActivity.contains('OPENMW_ANDROID_051_GRAZING_SHADOW_PAIR_SYNC_V2')) {
+                !launcherMainActivity.contains('OPENMW_ANDROID_052_GRAZING_SHADOW_PAIR_SYNC_V2')) {
             throw new GradleException(
                     'OpenMW launcher must refresh and verify both grazing-angle shadow include files.'
             )
         }
         if (!launcherMainActivity.contains('migrateOpenMw051SettingsPreferences()') ||
                 !launcherMainActivity.contains('private fun controllerTriggerThresholds(): Pair<Int, Int>') ||
-                !launcherMainActivity.contains('private fun applyOpenMw051LauncherSettings()') ||
-                !launcherMainActivity.contains('private fun applyOpenMw051RuntimeSettings()') ||
+                !launcherMainActivity.contains('private fun applyOpenMw052LauncherSettings()') ||
+                !launcherMainActivity.contains('private fun applyOpenMw052RuntimeSettings()') ||
                 !launcherMainActivity.contains('OMWFX_RECOMMENDED_CHAIN.joinToString(",")') ||
                 !launcherMainActivity.contains('"controller trigger press" to triggerPress.toString()') ||
                 !launcherMainActivity.contains('"controller trigger release" to triggerRelease.toString()') ||
@@ -211,7 +218,7 @@ tasks.register('verifyOpenMwPayload') {
                 launcherMainActivity.contains('"paging" to if(prefs.getString("gs_groundcover_handling"') ||
                 launcherMainActivity.contains('"timeplayed" to') ||
                 !launcherMainActivity.contains('text = "ARM64 \\u2022 v${BuildConfig.VERSION_NAME}"') ||
-                !launcherMainActivity.contains('OpenMW 0.51 Android release runtime:') ||
+                !launcherMainActivity.contains('OpenMW 0.52 Android release runtime:') ||
                 !launcherMainActivity.contains('setContentView(createOpaqueLoadingPanel())') ||
                 !launcherMainActivity.contains('private fun initializeLauncher(savedInstanceState: Bundle?)') ||
                 !launcherMainActivity.contains('private fun showHome()') ||
@@ -221,7 +228,7 @@ tasks.register('verifyOpenMwPayload') {
                 launcherMainActivity.indexOf('text = "ARM64 \\u2022 v${BuildConfig.VERSION_NAME}"') >
                     launcherMainActivity.indexOf('getString(R.string.about_port_info)')) {
             throw new GradleException(
-                    'OpenMW 0.51 Android launcher, OMWFX consolidation or About information is incomplete.'
+                    'OpenMW 0.52 Android launcher, OMWFX consolidation or About information is incomplete.'
             )
         }
 
@@ -261,7 +268,7 @@ tasks.register('verifyOpenMwPayload') {
                 !launcherFragmentSettings.contains('sharedPref.getString("pref_shadersDir_v2", "") == "modified"') ||
                 !launcherFragmentSettings.contains('keepOnlyCategories(arguments?.getStringArrayList(ARG_CATEGORIES))')) {
             throw new GradleException(
-                    'OpenMW 0.51 launcher controller, shader-precision or launcher-area handling is missing.'
+                    'OpenMW 0.52 launcher controller, shader-precision or launcher-area handling is missing.'
             )
         }
 
@@ -281,11 +288,11 @@ tasks.register('verifyOpenMwPayload') {
                 !launcherSettingsXml.contains('android:key="cat_ui_onscreen"') ||
                 launcherSettingsXml.contains('android:key="pref_graphicsLibrary_v2"')) {
             throw new GradleException(
-                    'OpenMW 0.51 launcher order or precision explanation is missing from settings.xml.'
+                    'OpenMW 0.52 launcher order or precision explanation is missing from settings.xml.'
             )
         }
 
-        // OPENMW_ANDROID_051_LAUNCHER_AUDIT_GATE_V1
+        // OPENMW_ANDROID_052_LAUNCHER_AUDIT_GATE_V1
         def launcherEngineXml = file('src/main/res/xml/gs_engine.xml').getText('UTF-8')
         if (!launcherEngineXml.contains('android:key="gs_groundcover_enabled"') ||
                 !launcherEngineXml.contains('android:key="gs_groundcover_density"') ||
@@ -293,17 +300,17 @@ tasks.register('verifyOpenMwPayload') {
                 !launcherEngineXml.contains('android:key="gs_groundcover_point_lighting"') ||
                 launcherEngineXml.contains('android:key="gs_groundcover_handling"')) {
             throw new GradleException(
-                    'OpenMW 0.51 native Groundcover launcher controls are incomplete or legacy Paging remains.'
+                    'OpenMW 0.52 native Groundcover launcher controls are incomplete or legacy Paging remains.'
             )
         }
 
         def launcherGameActivity = file('src/main/java/ui/activity/GameActivity.kt').getText('UTF-8')
-        if (!launcherGameActivity.contains('OPENMW_ANDROID_051_LAUNCHER_AUDIT_V1') ||
+        if (!launcherGameActivity.contains('OPENMW_ANDROID_052_LAUNCHER_AUDIT_V1') ||
                 !launcherGameActivity.contains('Os.setenv("OPENMW_GLES_VERSION", "2", true)') ||
                 !launcherGameActivity.contains('Os.setenv("LIBGL_ES", "2", true)') ||
                 launcherGameActivity.contains('graphicsLibrary != "gles1"')) {
             throw new GradleException(
-                    'OpenMW 0.51 Android final runtime must use the GLES2/GL4ES path.'
+                    'OpenMW 0.52 Android final runtime must use the GLES2/GL4ES path.'
             )
         }
 
@@ -311,13 +318,13 @@ tasks.register('verifyOpenMwPayload') {
         ['30720,26624', '24576,20480', '16384,12288'].each { thresholdPreset ->
             if (!launcherStrings.contains('<item>' + thresholdPreset + '</item>')) {
                 throw new GradleException(
-                        'OpenMW 0.51 controller-trigger preset is missing: ' + thresholdPreset
+                        'OpenMW 0.52 controller-trigger preset is missing: ' + thresholdPreset
                 )
             }
         }
         if (!launcherStrings.contains('<string name="pref_nohighp_summary">Uses medium instead of high precision; available only with the Modified shader preset</string>')) {
             throw new GradleException(
-                    'OpenMW 0.51 Medium shader precision explanation is missing.'
+                    'OpenMW 0.52 Medium shader precision explanation is missing.'
             )
         }
 
@@ -425,7 +432,7 @@ tasks.register('verifyOpenMwPayload') {
                 finalOptics.contains('flags = Disable_Interiors') ||
                 finalOptics.contains('omw.resolution.xy;\n            vec3 sample')) {
             throw new GradleException(
-                    'OpenMW 0.51 Android requires the unified optics OMWFX technique (android_optics_051.omwfx).'
+                    'OpenMW 0.52 Android requires the unified optics OMWFX technique (android_optics_051.omwfx).'
             )
         }
         // OpenMW's OMWFX lexer only skips comments inside { } blocks; a comment
@@ -451,35 +458,32 @@ tasks.register('verifyOpenMwPayload') {
                 .getText('UTF-8')
         def finalWaterShader = file('src/main/assets/libopenmw/resources/shaders/compatibility/water.frag')
                 .getText('UTF-8')
-        if (!finalWaterVertex.contains('OPENMW_ANDROID_051_WATER_PROJECTIVE_SCREEN_COORDS') ||
+        if (!finalWaterVertex.contains('OPENMW_ANDROID_052_WATER_PROJECTIVE_SCREEN_COORDS') ||
                 !finalWaterVertex.contains('screenPosition = gl_Position;') ||
-                !finalWaterShader.contains('OPENMW_ANDROID_051_WATER_PROJECTIVE_SCREEN_COORDS') ||
+                !finalWaterShader.contains('OPENMW_ANDROID_052_WATER_PROJECTIVE_SCREEN_COORDS') ||
                 !finalWaterShader.contains('(screenPosition.xy / screenPosition.w) * 0.5 + 0.5') ||
                 finalWaterShader.contains('gl_FragCoord.xy / screenRes') ||
-                !finalWaterShader.contains('OPENMW_ANDROID_051_WETWORLD_WATER_MASK') ||
-                !finalWaterShader.contains('#if @wetWorldWaterMask') ||
-                !finalWaterShader.contains('gl_FragData[0].a = 0.0;') ||
+                !file('src/main/assets/libopenmw/resources/shaders/lib/core/fragment.h.glsl').getText('UTF-8')
+                        .contains('OPENMW_ANDROID_052_PACKED_OPAQUE_DEPTH') ||
                 !finalWaterShader.contains('rainCombined(position.xy/1000.0, waterTimer)')) {
             throw new GradleException(
-                    'OpenMW 0.51 Android requires resolution-independent water reflection UVs plus exact WetWorld water exclusion.'
+                    'OpenMW 0.52 Android requires resolution-independent water reflection UVs and the packed scene depth copy.'
             )
         }
 
-        def runtimePatcher = new File(project.rootDir, 'buildscripts/patches/openmw051-final/apply-android-runtime-baseline.py')
+        def runtimePatcher = new File(project.rootDir, 'buildscripts/patches/openmw052/apply-android-runtime-baseline.py')
         def runtimePatcherText = runtimePatcher.isFile() ? runtimePatcher.getText('UTF-8') : ''
-        if (!runtimePatcherText.contains('OPENMW_ANDROID_051_CPU_SUN_OCCLUSION') ||
-                !runtimePatcherText.contains('OPENMW_ANDROID_051_POSTPROCESSING_SCENE_DEPTH') ||
+        if (!runtimePatcherText.contains('OPENMW_ANDROID_052_CPU_SUN_OCCLUSION') ||
+                !runtimePatcherText.contains('OPENMW_ANDROID_052_POSTPROCESSING_SCENE_DEPTH') ||
                 !runtimePatcherText.contains('setTextureDepth(getTexture(Tex_Depth, frameId))') ||
-                !runtimePatcherText.contains('OPENMW_ANDROID_051_WETWORLD_WATER_MASK') ||
-                !runtimePatcherText.contains('defineMap["wetWorldWaterMask"] = "1";') ||
-                !runtimePatcherText.contains("release_log_marker = 'OpenMW 0.51 Android renderer:'") ||
+                !runtimePatcherText.contains("release_log_marker = 'OpenMW 0.52 Android renderer:'") ||
                 !runtimePatcherText.contains('CPU sun-occlusion diagnostic logging was not removed') ||
                 !runtimePatcherText.contains('repetitive shadow diagnostic was not removed')) {
-            throw new GradleException('OpenMW 0.51 Android requires the permanent renderer patches and final release-log cleanup.')
+            throw new GradleException('OpenMW 0.52 Android requires the permanent renderer patches and final release-log cleanup.')
         }
 
         // The final release intentionally carries only the small GLSL syntax corrections
-        // that are independently safe on the 0.51 shader architecture.
+        // that are independently safe on the 0.52 shader architecture.
         def fullscreenShader = file('src/main/assets/libopenmw/resources/shaders/compatibility/fullscreen_tri.vert').getText('UTF-8')
         def shadowShader = file('src/main/assets/libopenmw/resources/shaders/compatibility/shadowcasting.vert').getText('UTF-8')
         def debugVert = file('src/main/assets/libopenmw/resources/shaders/compatibility/debug.vert').getText('UTF-8')
@@ -487,9 +491,9 @@ tasks.register('verifyOpenMwPayload') {
         def shadowVertexShader = file('src/main/assets/libopenmw/resources/shaders/compatibility/shadows_vertex.glsl').getText('UTF-8')
         def shadowFragmentShader = file('src/main/assets/libopenmw/resources/shaders/compatibility/shadows_fragment.glsl').getText('UTF-8')
 
-        // OPENMW_ANDROID_051_GRAZING_SHADOW_PAIR_BUILD_GATE_V2
-        if (!shadowVertexShader.contains('OPENMW_ANDROID_051_GRAZING_SHADOW_FIX_V1') ||
-                !shadowFragmentShader.contains('OPENMW_ANDROID_051_GRAZING_SHADOW_FIX_V1') ||
+        // OPENMW_ANDROID_052_GRAZING_SHADOW_PAIR_BUILD_GATE_V2
+        if (!shadowVertexShader.contains('OPENMW_ANDROID_052_GRAZING_SHADOW_FIX_V1') ||
+                !shadowFragmentShader.contains('OPENMW_ANDROID_052_GRAZING_SHADOW_FIX_V1') ||
                 !shadowVertexShader.contains('varying vec2 shadowReceiverPlaneSlope@shadow_texture_unit_index;') ||
                 !shadowFragmentShader.contains('varying vec2 shadowReceiverPlaneSlope@shadow_texture_unit_index;')) {
             throw new GradleException(
@@ -503,8 +507,8 @@ tasks.register('verifyOpenMwPayload') {
                 debugVert.contains('uniform bool useAdvancedShader =') ||
                 debugFrag.contains('uniform bool useAdvancedShader =')) {
             throw new GradleException(
-                    'OpenMW 0.51 runtime gate is missing the minimal Android/GL4ES uniform-initializer patch.\n' +
-                    'Re-run tools\\build-openmw-051-runtime.ps1.'
+                    'OpenMW 0.52 runtime gate is missing the minimal Android/GL4ES uniform-initializer patch.\n' +
+                    'Re-run tools\\build-openmw-052.ps1.'
             )
         }
 
@@ -512,14 +516,14 @@ tasks.register('verifyOpenMwPayload') {
         // require the quality-dependent PCF receiver used by the launcher. The
         // bundled asset is intentionally the Medium profile; MainActivity
         // specializes only the two guarded constants before each game start.
-        if (!shadowFragmentShader.contains('OPENMW_ANDROID_051_GLES2_MANUAL_SHADOW_COMPARE') ||
-                !shadowFragmentShader.contains('OPENMW_ANDROID_051_GLES2_QUALITY_PCF') ||
+        if (!shadowFragmentShader.contains('OPENMW_ANDROID_052_GLES2_MANUAL_SHADOW_COMPARE') ||
+                !shadowFragmentShader.contains('OPENMW_ANDROID_052_GLES2_QUALITY_PCF') ||
                 !shadowFragmentShader.contains('#define OPENMW_ANDROID_SHADOW_PCF_LEVEL 2') ||
                 !shadowFragmentShader.contains('#define OPENMW_ANDROID_SHADOW_MAP_RESOLUTION 4096.0') ||
                 !shadowFragmentShader.contains('uniform sampler2D shadowTexture@shadow_texture_unit_index;') ||
-                !shadowFragmentShader.contains('OPENMW_ANDROID_051_GLES2_RECEIVER_DEPTH_BIAS') ||
+                !shadowFragmentShader.contains('OPENMW_ANDROID_052_GLES2_RECEIVER_DEPTH_BIAS') ||
                 !shadowFragmentShader.contains('float receiverDepth = max(shadowXYZ.z - 0.00005, 0.0);') ||
-                // OPENMW_ANDROID_051_GRAZING_SHADOW_FIX_V3_BUILD_GATE
+                // OPENMW_ANDROID_052_GRAZING_SHADOW_FIX_V3_BUILD_GATE
                 // V1/V2 compare directly against receiverDepth. V3 reconstructs
                 // receiver depth at the actual shadow texel centre first, so
                 // anchorReceiverDepth is the correct comparison variable.
@@ -528,13 +532,13 @@ tasks.register('verifyOpenMwPayload') {
                 !shadowFragmentShader.contains('pcfShadow * 0.25') ||
                 !shadowFragmentShader.contains('pcfShadow * (1.0 / 9.0)') ||
                 !shadowFragmentShader.contains('pcfShadow * (1.0 / 64.0)') ||
-                !shadowFragmentShader.contains('OPENMW_ANDROID_051_GLES2_TENT_PCF') ||
+                !shadowFragmentShader.contains('OPENMW_ANDROID_052_GLES2_TENT_PCF') ||
                 shadowFragmentShader.contains('uniform sampler2DShadow') ||
                 shadowFragmentShader.contains('shadow2DProj(') ||
-                !shadowShader.contains('OPENMW_ANDROID_051_GLES2_NATIVE_SHADOW_CLIPPING') ||
+                !shadowShader.contains('OPENMW_ANDROID_052_GLES2_NATIVE_SHADOW_CLIPPING') ||
                 shadowShader.contains('gl_Position.z = clamp(gl_Position.z, -gl_Position.w, gl_Position.w);')) {
             throw new GradleException(
-                    'OpenMW 0.51 Android GLES2 shadow/quality-PCF payload is incomplete.\n' +
+                    'OpenMW 0.52 Android GLES2 shadow/quality-PCF payload is incomplete.\n' +
                     'Restore the final Android shadow receiver before assembling the APK.'
             )
         }

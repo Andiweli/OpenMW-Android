@@ -56,7 +56,7 @@ is performed.
 
 ## Host regression tests
 
-Use a disposable source checkout at the pinned OpenMW 0.51 commit
+Use a disposable source checkout at the pinned OpenMW 0.52 commit
 f4bec41444214a7903bebd178389ca22ca13f646. The runner applies the patch
 idempotently and compiles the actual OpenMW ToUTF8 implementation:
 

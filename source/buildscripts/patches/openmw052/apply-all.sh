@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Applies every OpenMW-Android patch to a pristine OpenMW 0.52.0 source tree.
+# This list is the only place that defines the patch chain; buildscripts/CMakeLists.txt
+# and tools/build-openmw-052.sh both call this script.
+#
+# The chain expects an unpatched tree; a finished one is left alone.
+#
+# Usage: bash apply-all.sh <openmw-source-dir>
+set -euo pipefail
+
+SRC="${1:?usage: apply-all.sh <openmw-source-dir>}"
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+[[ -f "$SRC/CMakeLists.txt" ]] || { echo "ERROR: no OpenMW source in $SRC" >&2; exit 1; }
+grep -Eq 'set\(OPENMW_VERSION_MINOR[[:space:]]+52\)' "$SRC/CMakeLists.txt" || {
+    echo "ERROR: $SRC is not OpenMW 0.52" >&2; exit 1; }
+
+# Marker of the last patch in the list below.
+if grep -q OPENMW_ANDROID_052_GLES2_STATE "$SRC/components/terrain/material.cpp"; then
+    echo "OpenMW 0.52 Android patch chain: already applied"; exit 0
+fi
+export PYTHONDONTWRITEBYTECODE=1
+LOG="$(mktemp)"; trap 'rm -f "$LOG"' EXIT
+FIRST="$DIR/0001-ndk-r26-stringstream-compat.patch"
+if patch -d "$SRC" -p1 -R -f -s --dry-run < "$FIRST" > /dev/null 2>&1; then
+    echo "ok 0001-ndk-r26-stringstream-compat (already applied)"
+else
+    patch -d "$SRC" -p1 -N -s < "$FIRST"
+    echo "ok 0001-ndk-r26-stringstream-compat"
+fi
+
+PATCHERS=(
+    apply-ndk-r26-format                # std::format replacements for NDK r26
+    apply-android-runtime-baseline      # lifecycle, input, shadows, post-processing, sun occlusion
+    apply-android-gl4es-core-inline     # light/view shader helpers inlined for gl4es (GLES2)
+    apply-android-graphics-followup     # logical render resolution
+    apply-android-graphics-followup2
+    apply-android-graphics-followup3
+    apply-android-graphics-followup4    # Ghostfence
+    apply-android-best-attack           # Patch 46
+    apply-android-levelup-cancel        # Patch 47
+    apply-android-performance-0522      # Patch 50: frame pacing, performance log
+    apply-android-utf8-content          # Patch 52, Korean (issue #22)
+    apply-android-korean-topics         # Patch 53
+    apply-android-video-subtitles       # Patch 54
+    apply-android-voice-subtitles       # Patch 55
+    apply-android-build-052             # Patch 56: builds with SDL 2.0.22 / NDK r26
+    apply-android-shadow-receiver       # Patch 57: released shadow filter
+    apply-android-opaque-depth          # Patch 58: water depth on GLES2
+    apply-android-gles2-state           # Patch 59: reflection depth format, terrain blending
+)
+for NAME in "${PATCHERS[@]}"; do
+    python3 "$DIR/$NAME.py" "$SRC" > "$LOG" 2>&1 || {
+        echo "ERROR: $NAME failed:" >&2; tail -5 "$LOG" >&2; exit 1; }
+    echo "ok $NAME"
+done
+echo "OpenMW 0.52 Android patch chain: READY"

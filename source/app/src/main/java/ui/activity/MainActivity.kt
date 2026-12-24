@@ -1183,17 +1183,16 @@ class MainActivity : AppCompatActivity() {
             val coreVertexText = coreVertexHeader.readText()
             val coreFragmentText = coreFragmentHeader.readText()
 
-            resourceVersion.startsWith("0.51.0") &&
+            resourceVersion.startsWith("0.52.0") &&
                 !fullscreenShader.readText().contains("uniform vec2 scaling =") &&
                 !shadowShader.readText().contains("uniform bool useDiffuseMapForShadowAlpha =") &&
                 !shadowShader.readText().contains("uniform bool alphaTestShadows =") &&
                 !debugVert.readText().contains("uniform bool useAdvancedShader =") &&
                 !debugFrag.readText().contains("uniform bool useAdvancedShader =") &&
-                objectsFragmentText.contains("OPENMW_ANDROID_051_GL4ES_EXPLICIT_OBJECT_FOG") &&
-                objectsFragmentText.contains("OPENMW_ANDROID_051_LOCALMAP_OBJECT_FOG_BYPASS_V1") &&
+                objectsFragmentText.contains("OPENMW_ANDROID_052_GL4ES_DISABLE_ADDITIVE_FOG") &&
                 // Patch 8 ports only the proven OpenMW-0.50 Android/GL4ES
                 // normal-transform compatibility substitutions. Avoid direct
-                // gl_NormalMatrix * passNormal in these 0.51 shader stages.
+                // gl_NormalMatrix * passNormal in these shader stages.
                 objectsVertexText.contains("vec3 viewNormal = normalToView(passNormal);") &&
                 objectsFragmentText.contains("vec3 viewNormal = normalToView(normalize(passNormal));") &&
                 terrainVertexText.contains("vec3 viewNormal = normalToView(passNormal);") &&
@@ -1202,26 +1201,26 @@ class MainActivity : AppCompatActivity() {
                 bsDefaultVertexText.contains("vec3 viewNormal = normalToView(passNormal);") &&
                 bsDefaultFragmentText.contains("vec3 viewNormal = normalToView(normalize(passNormal));") &&
                 bsNoLightingVertexText.contains("vec3 viewNormal = normalize((gl_NormalMatrix * gl_Normal).xyz);") &&
-                fogShaderText.contains("OPENMW_ANDROID_051_GL4ES_EXPLICIT_OBJECT_FOG") &&
-                fogShaderText.contains("uniform float omwFogStart") &&
-                fogShaderText.contains("uniform float omwFogEnd") &&
-                // GL4ES on the Retroid/Adreno path cannot link OpenMW 0.51's
+                // Since 0.52 the engine passes its fog in its own uniforms
+                // (0.51 needed the omwFog* patch for GL4ES).
+                fogShaderText.contains("uniform Fog fog;") &&
+                // GL4ES on the Retroid/Adreno path cannot link OpenMW's
                 // helper-only shader objects. Patch 4 keeps the public helper
                 // API but inlines the implementations into the include headers.
                 !coreVertexText.contains("@link") &&
-                coreVertexText.contains("OPENMW_ANDROID_051_GL4ES_CORE_INLINE") &&
+                coreVertexText.contains("OPENMW_ANDROID_052_GL4ES_CORE_INLINE") &&
                 coreVertexText.contains("vec4 modelToClip(vec4 pos)") &&
                 !coreFragmentText.contains("@link") &&
-                coreFragmentText.contains("OPENMW_ANDROID_051_GL4ES_CORE_INLINE") &&
+                coreFragmentText.contains("OPENMW_ANDROID_052_GL4ES_CORE_INLINE") &&
                 coreFragmentText.contains("vec4 sampleReflectionMap(vec2 uv)") &&
                 // Patch 12 / Gate F: GLES2 depth textures are sampled as regular
                 // sampler2D values and compared manually; the casting shader also
                 // uses normal GLES2 near/far clipping instead of emulating GL_DEPTH_CLAMP.
-                shadowFragmentText.contains("OPENMW_ANDROID_051_GLES2_MANUAL_SHADOW_COMPARE") &&
-                shadowFragmentText.contains("OPENMW_ANDROID_051_GLES2_QUALITY_PCF") &&
+                shadowFragmentText.contains("OPENMW_ANDROID_052_GLES2_MANUAL_SHADOW_COMPARE") &&
+                shadowFragmentText.contains("OPENMW_ANDROID_052_GLES2_QUALITY_PCF") &&
                 !shadowFragmentText.contains("uniform sampler2DShadow") &&
                 !shadowFragmentText.contains("shadow2DProj(") &&
-                shadowShader.readText().contains("OPENMW_ANDROID_051_GLES2_NATIVE_SHADOW_CLIPPING")
+                shadowShader.readText().contains("OPENMW_ANDROID_052_GLES2_NATIVE_SHADOW_CLIPPING")
         } catch (e: IOException) {
             false
         }
@@ -1242,7 +1241,7 @@ class MainActivity : AppCompatActivity() {
         assetCopier.copy("libopenmw/resources", Constants.RESOURCES)
         assetCopier.copy("libopenmw/openmw", Constants.GLOBAL_CONFIG)
 
-        // The non-OMWFX path uses OpenMW 0.51's bundled adjustments.omwfx.
+        // The non-OMWFX path uses OpenMW 0.52's bundled adjustments.omwfx.
         // The standalone Android/OMWFX shader assets remain isolated and are
         // still not copied into OpenMW's VFS during this gate.
 
@@ -1319,7 +1318,7 @@ class MainActivity : AppCompatActivity() {
 
         return try {
             sourceVersion.readText().trim() == targetVersion.readText().trim() &&
-                sourceVersion.readText().trim().startsWith("0.51.0") &&
+                sourceVersion.readText().trim().startsWith("0.52.0") &&
                 sourceLogo.length() == targetLogo.length() &&
                 sourceEsmFallbacks.length() == targetEsmFallbacks.length()
         } catch (e: IOException) {
@@ -1369,7 +1368,7 @@ class MainActivity : AppCompatActivity() {
      * Insert it before user/game data paths so engine fallbacks are loaded first
      * while mods can still override them afterwards.
      */
-    private fun ensureOpenMw051InternalDataPath() {
+    private fun ensureOpenMw052InternalDataPath() {
         val configFile = File(Constants.OPENMW_CFG)
         if (!configFile.isFile) {
             throw IOException("OpenMW config is missing before vfs-mw migration: ${configFile.absolutePath}")
@@ -1394,16 +1393,16 @@ class MainActivity : AppCompatActivity() {
 
         val fallbackScript = File(internalPath, "scripts/omw/esmfallbacks.lua")
         if (!fallbackScript.isFile) {
-            throw IOException("OpenMW 0.51 vfs-mw fallback script is missing: ${fallbackScript.absolutePath}")
+            throw IOException("OpenMW 0.52 vfs-mw fallback script is missing: ${fallbackScript.absolutePath}")
         }
 
-        Log.i(TAG, "OpenMW 0.51 internal data path enabled: $internalPath")
+        Log.i(TAG, "OpenMW 0.52 internal data path enabled: $internalPath")
     }
 
     private fun syncAndroidShaderCompatibilityResources() {
         // VERSION_CODE can stay unchanged between development APK rebuilds.
         // Refresh the Patch-12 GL4ES compatibility + shadow shader set from the APK on every launch so
-        // the private tree and writable user mirror cannot retain stale 0.50/0.51 files.
+        // the private tree and writable user mirror cannot retain stale 0.51/0.52 files.
         val coreRelativePaths = listOf(
             "shaders/compatibility/fullscreen_tri.vert",
             "shaders/compatibility/shadowcasting.vert",
@@ -1425,7 +1424,9 @@ class MainActivity : AppCompatActivity() {
             "shaders/compatibility/bs/nolighting.frag",
             "shaders/compatibility/fog.glsl",
             "shaders/lib/core/vertex.h.glsl",
-            "shaders/lib/core/fragment.h.glsl"
+            "shaders/lib/core/fragment.h.glsl",
+            "shaders/lib/light/bindings-legacy.glsl",
+            "shaders/lib/light/util.glsl"
         )
 
         coreRelativePaths.forEach { relativePath ->
@@ -1458,7 +1459,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Publish the OpenMW 0.51 Android OMWFX stack. Since 0.51.0-22 Godrays,
+        // Publish the OpenMW 0.52 Android OMWFX stack. Since 0.51.0-22 Godrays,
         // Sun Glow, Lens Flare, Bloom and RainLens are one technique; WetWorld
         // was a pure pass-through and has been removed.
         val opticsShader = "$OMWFX_OPTICS_TECHNIQUE.omwfx"
@@ -1525,7 +1526,7 @@ class MainActivity : AppCompatActivity() {
             !opticsText.contains("clamp(omw.sunOcclusion, 0.0, 1.0)") ||
             !opticsText.contains("return !omw.isInterior && !omw.isUnderwater;") ||
             opticsText.count { it == '\n' } < 500) {
-            throw IOException("OpenMW 0.51 Android unified optics OMWFX payload is invalid")
+            throw IOException("OpenMW 0.52 Android unified optics OMWFX payload is invalid")
         }
 
         val waterVertexText = File(
@@ -1534,16 +1535,18 @@ class MainActivity : AppCompatActivity() {
         val waterShaderText = File(
             Constants.USER_FILE_STORAGE + "/resources/shaders/compatibility/water.frag"
         ).readText()
-        if (!waterVertexText.contains("OPENMW_ANDROID_051_WATER_PROJECTIVE_SCREEN_COORDS") ||
+        val coreFragmentShaderText = File(
+            Constants.USER_FILE_STORAGE + "/resources/shaders/lib/core/fragment.h.glsl"
+        ).readText()
+        if (!waterVertexText.contains("OPENMW_ANDROID_052_WATER_PROJECTIVE_SCREEN_COORDS") ||
             !waterVertexText.contains("screenPosition = gl_Position;") ||
-            !waterShaderText.contains("OPENMW_ANDROID_051_WATER_PROJECTIVE_SCREEN_COORDS") ||
+            !waterShaderText.contains("OPENMW_ANDROID_052_WATER_PROJECTIVE_SCREEN_COORDS") ||
             !waterShaderText.contains("(screenPosition.xy / screenPosition.w) * 0.5 + 0.5") ||
             waterShaderText.contains("gl_FragCoord.xy / screenRes") ||
-            !waterShaderText.contains("OPENMW_ANDROID_051_WETWORLD_WATER_MASK") ||
-            !waterShaderText.contains("#if @wetWorldWaterMask") ||
-            !waterShaderText.contains("gl_FragData[0].a = 0.0;") ||
+            // Packed copy of the scene depth (GLES2 cannot sample the depth blit).
+            !coreFragmentShaderText.contains("OPENMW_ANDROID_052_PACKED_OPAQUE_DEPTH") ||
             !waterShaderText.contains("rainCombined(position.xy/1000.0, waterTimer)")) {
-            throw IOException("Runtime OpenMW 0.51 Android water reflection/ripple shader is missing or stale")
+            throw IOException("Runtime OpenMW 0.52 Android water reflection/ripple shader is missing or stale")
         }
 
         val fullscreenText = File(
@@ -1601,49 +1604,49 @@ class MainActivity : AppCompatActivity() {
         if (fullscreenText.contains("uniform vec2 scaling =") ||
             shadowCastingText.contains("uniform bool useDiffuseMapForShadowAlpha =") ||
             shadowCastingText.contains("uniform bool alphaTestShadows =")) {
-            throw IOException("Runtime OpenMW 0.51 compatibility shaders still contain GL4ES-hostile uniform initializers")
+            throw IOException("Runtime OpenMW 0.52 compatibility shaders still contain GL4ES-hostile uniform initializers")
         }
 
-        // OPENMW_ANDROID_051_GRAZING_SHADOW_PAIR_SYNC_V2
+        // OPENMW_ANDROID_052_GRAZING_SHADOW_PAIR_SYNC_V2
         // Both shared shadow includes must come from the same APK payload. A
         // fragment-only refresh produces valid shaders individually but an
         // invalid program interface and can make terrain/water disappear.
-        if (!shadowVertexText.contains("OPENMW_ANDROID_051_GRAZING_SHADOW_FIX_V1") ||
-            !shadowReceiverText.contains("OPENMW_ANDROID_051_GRAZING_SHADOW_FIX_V1") ||
+        if (!shadowVertexText.contains("OPENMW_ANDROID_052_GRAZING_SHADOW_FIX_V1") ||
+            !shadowReceiverText.contains("OPENMW_ANDROID_052_GRAZING_SHADOW_FIX_V1") ||
             !shadowVertexText.contains("varying vec2 shadowReceiverPlaneSlope@shadow_texture_unit_index;") ||
             !shadowReceiverText.contains("varying vec2 shadowReceiverPlaneSlope@shadow_texture_unit_index;")) {
-            throw IOException("Runtime OpenMW 0.51 grazing-angle shadow vertex/fragment pair is mismatched")
+            throw IOException("Runtime OpenMW 0.52 grazing-angle shadow vertex/fragment pair is mismatched")
         }
 
         val shadowQualityProfile = selectedAndroidShadowQualityProfile()
         if (shadowQualityProfile.pcfLevel == 4 &&
-            (!shadowReceiverText.contains("OPENMW_ANDROID_051_CUBIC_PCF_16_V3") ||
+            (!shadowReceiverText.contains("OPENMW_ANDROID_052_CUBIC_PCF_16_V3") ||
                 !shadowReceiverText.contains("pcfShadow * (1.0 / 81.0)"))) {
             throw IOException("Very High shadow quality requires the continuous cubic 4x4 PCF shader")
         }
 
-        if (!shadowReceiverText.contains("OPENMW_ANDROID_051_GLES2_MANUAL_SHADOW_COMPARE") ||
-            !shadowReceiverText.contains("OPENMW_ANDROID_051_GLES2_QUALITY_PCF") ||
+        if (!shadowReceiverText.contains("OPENMW_ANDROID_052_GLES2_MANUAL_SHADOW_COMPARE") ||
+            !shadowReceiverText.contains("OPENMW_ANDROID_052_GLES2_QUALITY_PCF") ||
             !shadowReceiverText.contains("#define OPENMW_ANDROID_SHADOW_PCF_LEVEL ${shadowQualityProfile.pcfLevel}") ||
             !shadowReceiverText.contains("#define OPENMW_ANDROID_SHADOW_MAP_RESOLUTION ${shadowQualityProfile.shadowMapResolution}.0") ||
             !shadowReceiverText.contains("pcfShadow * 0.25") ||
             !shadowReceiverText.contains("pcfShadow * (1.0 / 9.0)") ||
             !shadowReceiverText.contains("pcfShadow * (1.0 / 64.0)") ||
-            !shadowReceiverText.contains("OPENMW_ANDROID_051_GLES2_TENT_PCF") ||
-            !shadowReceiverText.contains("OPENMW_ANDROID_051_GLES2_RECEIVER_DEPTH_BIAS") ||
+            !shadowReceiverText.contains("OPENMW_ANDROID_052_GLES2_TENT_PCF") ||
+            !shadowReceiverText.contains("OPENMW_ANDROID_052_GLES2_RECEIVER_DEPTH_BIAS") ||
             !shadowReceiverText.contains("float receiverDepth = max(shadowXYZ.z - 0.00005, 0.0);") ||
             shadowReceiverText.contains("uniform sampler2DShadow") ||
             shadowReceiverText.contains("shadow2DProj(") ||
-            !shadowCastingText.contains("OPENMW_ANDROID_051_GLES2_NATIVE_SHADOW_CLIPPING") ||
+            !shadowCastingText.contains("OPENMW_ANDROID_052_GLES2_NATIVE_SHADOW_CLIPPING") ||
             shadowCastingText.contains("gl_Position.z = clamp(gl_Position.z, -gl_Position.w, gl_Position.w);")) {
-            throw IOException("Runtime OpenMW 0.51 Android GLES2 shadow compatibility/PCF shader is missing or mismatched")
+            throw IOException("Runtime OpenMW 0.52 Android GLES2 shadow compatibility/PCF shader is missing or mismatched")
         }
 
         if (coreVertexText.contains("@link") ||
-            !coreVertexText.contains("OPENMW_ANDROID_051_GL4ES_CORE_INLINE") ||
+            !coreVertexText.contains("OPENMW_ANDROID_052_GL4ES_CORE_INLINE") ||
             coreFragmentText.contains("@link") ||
-            !coreFragmentText.contains("OPENMW_ANDROID_051_GL4ES_CORE_INLINE")) {
-            throw IOException("Runtime OpenMW 0.51 core shader helpers are not GL4ES-inline compatible")
+            !coreFragmentText.contains("OPENMW_ANDROID_052_GL4ES_CORE_INLINE")) {
+            throw IOException("Runtime OpenMW 0.52 core shader helpers are not GL4ES-inline compatible")
         }
 
         if (!objectsVertexText.contains("vec3 viewNormal = normalToView(passNormal);") ||
@@ -1654,30 +1657,25 @@ class MainActivity : AppCompatActivity() {
             !bsDefaultVertexText.contains("vec3 viewNormal = normalToView(passNormal);") ||
             !bsDefaultFragmentText.contains("vec3 viewNormal = normalToView(normalize(passNormal));") ||
             !bsNoLightingVertexText.contains("vec3 viewNormal = normalize((gl_NormalMatrix * gl_Normal).xyz);")) {
-            throw IOException("Runtime OpenMW 0.51 Android GL4ES normal-transform compatibility shaders are missing")
+            throw IOException("Runtime OpenMW 0.52 Android GL4ES normal-transform compatibility shaders are missing")
         }
 
-        if (!objectsFragmentText.contains("OPENMW_ANDROID_051_GL4ES_EXPLICIT_OBJECT_FOG") ||
-            !objectsFragmentText.contains("OPENMW_ANDROID_051_LOCALMAP_OBJECT_FOG_BYPASS_V1") ||
-            !fogShaderText.contains("OPENMW_ANDROID_051_GL4ES_EXPLICIT_OBJECT_FOG") ||
-            !fogShaderText.contains("uniform vec4 omwFogColor") ||
-            !fogShaderText.contains("uniform float omwFogStart") ||
-            !fogShaderText.contains("uniform float omwFogEnd")) {
-            throw IOException("Runtime OpenMW 0.51 Android explicit GL4ES object-fog/LocalMap shaders are missing")
+        if (!fogShaderText.contains("uniform Fog fog;")) {
+            throw IOException("Runtime OpenMW 0.52 fog shader is missing or stale")
         }
 
-        if (!objectsFragmentText.contains("OPENMW_ANDROID_051_GL4ES_DISABLE_ADDITIVE_FOG") ||
+        if (!objectsFragmentText.contains("OPENMW_ANDROID_052_GL4ES_DISABLE_ADDITIVE_FOG") ||
             objectsFragmentText.contains("#define ADDITIVE_BLENDING") ||
-            objectsFragmentText.contains("OPENMW_ANDROID_051_SHADER_PREFIX_TAG_OBJECTS") ||
-            bsDefaultFragmentText.contains("OPENMW_ANDROID_051_SHADER_PREFIX_TAG_BS_DEFAULT") ||
-            bsNoLightingFragmentText.contains("OPENMW_ANDROID_051_SHADER_PREFIX_TAG_BS_NOLIGHTING") ||
-            groundcoverFragmentText.contains("OPENMW_ANDROID_051_SHADER_PREFIX_TAG_GROUNDCOVER")) {
-            throw IOException("Runtime OpenMW 0.51 Android GL4ES additive-fog compatibility shaders are missing or diagnostics remain")
+            objectsFragmentText.contains("OPENMW_ANDROID_052_SHADER_PREFIX_TAG_OBJECTS") ||
+            bsDefaultFragmentText.contains("OPENMW_ANDROID_052_SHADER_PREFIX_TAG_BS_DEFAULT") ||
+            bsNoLightingFragmentText.contains("OPENMW_ANDROID_052_SHADER_PREFIX_TAG_BS_NOLIGHTING") ||
+            groundcoverFragmentText.contains("OPENMW_ANDROID_052_SHADER_PREFIX_TAG_GROUNDCOVER")) {
+            throw IOException("Runtime OpenMW 0.52 Android GL4ES additive-fog compatibility shaders are missing or diagnostics remain")
         }
 
         Log.i(
             TAG,
-            "Synced OpenMW 0.51 Android OMWFX payload: unified optics (Godrays, Sun Glow, Lens Flare, Bloom, RainLens)"
+            "Synced OpenMW 0.52 Android OMWFX payload: unified optics (Godrays, Sun Glow, Lens Flare, Bloom, RainLens)"
         )
     }
 
@@ -1803,7 +1801,7 @@ class MainActivity : AppCompatActivity() {
      * preferable to silently launching with mismatched resolution/PCF offsets.
      */
     private fun specializeAndroidShadowShader(sourceText: String): String {
-        if (!sourceText.contains("OPENMW_ANDROID_051_GLES2_QUALITY_PCF")) {
+        if (!sourceText.contains("OPENMW_ANDROID_052_GLES2_QUALITY_PCF")) {
             throw IOException("Bundled Android shadow shader has no quality-PCF marker")
         }
 
@@ -1830,7 +1828,7 @@ class MainActivity : AppCompatActivity() {
     /**
      * Applies the launcher Shadow settings directly to OpenMW's user settings.
      *
-     * OpenMW 0.51 provides the complete shadow-mapping implementation.
+     * OpenMW 0.52 provides the complete shadow-mapping implementation.
      * On Android/GL4ES, Quality keeps one stable shadow map and controls its
      * resolution plus the GLES2 PCF kernel. Distance controls the maximum shadow range. A 0.75 fade start gives the outer 25 percent of
      * the selected range to smoothly fade shadows out (and back in when approaching).
@@ -1869,7 +1867,7 @@ class MainActivity : AppCompatActivity() {
                 // suppress receiver self-shadowing (shadow acne). The wider PCF
                 // kernel used at higher quality samples a larger terrain slope,
                 // so scale the offset modestly with the selected quality. Keep
-                // polygon offset at the upstream 0.51 defaults to avoid excess
+                // polygon offset at the upstream 0.52 defaults to avoid excess
                 // Peter Panning on actors and small objects.
                 "polygon offset factor" to "1.1",
                 "polygon offset units" to "4.0",
@@ -1880,7 +1878,7 @@ class MainActivity : AppCompatActivity() {
 
         Log.i(
             TAG,
-            "Applied OpenMW 0.51 Android shadows: enabled=${prefs.getBoolean("gs_enable_shadows", false)}, " +
+            "Applied OpenMW 0.52 Android shadows: enabled=${prefs.getBoolean("gs_enable_shadows", false)}, " +
                 "quality=${qualityProfile.preferenceValue} (${shadowMapCount}x${shadowMapResolution}, " +
                 "pcf=${qualityProfile.pcfSamples} taps), distance=$maximumShadowDistance, fadeStart=0.75, " +
                 "normalOffset=${qualityProfile.normalOffsetDistance}"
@@ -1892,7 +1890,7 @@ class MainActivity : AppCompatActivity() {
      * forced on with OMWFX: it writes alpha-tested foliage into the depth
      * buffer, which the godray shafts need to be blocked by leaves.
      */
-    private fun applyOpenMw051RuntimeSettings() {
+    private fun applyOpenMw052RuntimeSettings() {
         val settingsFile = File(Constants.USER_CONFIG, "settings.cfg")
         val selectedShaderPreset = prefs.getString("pref_shadersDir_v2", "none") ?: "none"
         val omwfxSelected = selectedShaderPreset == OMWFX_PRESET_VALUE
@@ -1918,7 +1916,7 @@ class MainActivity : AppCompatActivity() {
             settingsFile,
             "Post Processing",
             linkedMapOf(
-                // OPENMW_ANDROID_051_POSTPROCESSING_PRESERVE_ENABLED_V1
+                // OPENMW_ANDROID_052_POSTPROCESSING_PRESERVE_ENABLED_V1
                 // enabled is owned by preset transitions/F2, not every launch.
                 "chain" to postProcessingChain,
                 "transparent postpass" to if (omwfxSelected) "true" else if (
@@ -1932,7 +1930,7 @@ class MainActivity : AppCompatActivity() {
 
         Log.i(
             TAG,
-            "OpenMW 0.51 Android release runtime: shadows=launcher-controlled, " +
+            "OpenMW 0.52 Android release runtime: shadows=launcher-controlled, " +
                 "postProcessing=preset/F2-controlled, transparentPostpass=${if (omwfxSelected) "forced-on" else "launcher"}, " +
                 "chain=$postProcessingChain, omwfx=${if (omwfxSelected) "enabled" else "off"}"
         )
@@ -1981,7 +1979,7 @@ class MainActivity : AppCompatActivity() {
 
             null
         } catch (e: IOException) {
-            Log.w(TAG, "Could not read OpenMW 0.51 setting [$sectionName] $key", e)
+            Log.w(TAG, "Could not read OpenMW 0.52 setting [$sectionName] $key", e)
             null
         }
     }
@@ -2084,7 +2082,7 @@ class MainActivity : AppCompatActivity() {
 
 
     /**
-     * OPENMW_ANDROID_051_LAUNCHER_AUDIT_V1
+     * OPENMW_ANDROID_052_LAUNCHER_AUDIT_V1
      *
      * OpenMW 0.51 no longer has the CaveBros Groundcover Paging/Instancing
      * selector. Groundcover is a native instanced renderer controlled by
@@ -2170,7 +2168,7 @@ class MainActivity : AppCompatActivity() {
      * Write only launcher-owned controller/audio and Groundcover settings to
      * settings.cfg. Unrelated settings and OMWFX/F2 edits remain untouched.
      */
-    private fun applyOpenMw051LauncherSettings() {
+    private fun applyOpenMw052LauncherSettings() {
         val settingsFile = File(Constants.USER_CONFIG, "settings.cfg")
 
         val controllerMenus =
@@ -2234,7 +2232,7 @@ class MainActivity : AppCompatActivity() {
 
         Log.i(
             TAG,
-            "Applied OpenMW 0.51 launcher settings: " +
+            "Applied OpenMW 0.52 launcher settings: " +
                 "controllerMenus=$controllerMenus, " +
                 "controllerTrigger=$triggerPress/$triggerRelease, " +
                 "controllerTooltips=$controllerTooltips, " +
@@ -2299,7 +2297,7 @@ class MainActivity : AppCompatActivity() {
                     )
                 )
 
-                Log.i(TAG, "Enabled OMWFX OpenMW 0.51 preset (unified optics: Godrays, Sun Glow, Lens Flare, Bloom, RainLens): $chain")
+                Log.i(TAG, "Enabled OMWFX OpenMW 0.52 preset (unified optics: Godrays, Sun Glow, Lens Flare, Bloom, RainLens): $chain")
             }
         } else if (previouslyApplied == OMWFX_PRESET_VALUE) {
             val settingsFile = File(Constants.USER_CONFIG, "settings.cfg")
@@ -2462,12 +2460,12 @@ class MainActivity : AppCompatActivity() {
                 // embedded runtime. This also repairs stale/incomplete resource
                 // directories left behind by older installs.
                 ensureUserResourcesCurrent()
-                ensureOpenMw051InternalDataPath()
+                ensureOpenMw052InternalDataPath()
 
                 // Keep the retained 0.50 controller/audio choices and apply the
                 // Android-relevant controller/Groundcover additions from 0.51.
                 // The older SharedPreferences keys intentionally remain stable.
-                applyOpenMw051LauncherSettings()
+                applyOpenMw052LauncherSettings()
 
                 // Apply OMWFX enable/disable only when the launcher preset actually
                 // changes. Normal relaunches must preserve the F2/user choice.
@@ -2475,7 +2473,7 @@ class MainActivity : AppCompatActivity() {
 
                 // Android shadows remain launcher-controlled. OMWFX forces the
                 // transparent postpass so foliage blocks the godray shafts.
-                applyOpenMw051RuntimeSettings()
+                applyOpenMw052RuntimeSettings()
 
                 //val displayInCutoutArea = PreferenceManager.getDefaultSharedPreferences(this).getBoolean("pref_display_cutout_area", false)
                 obtainFixedScreenResolution()
@@ -2497,7 +2495,7 @@ class MainActivity : AppCompatActivity() {
                     displayHeight = if(resolutionY == 0) dm.heightPixels else resolutionY
                 }
                
-                // OPENMW_ANDROID_051_SYNC_LAUNCHER_RESOLUTION_TO_SETTINGS
+                // OPENMW_ANDROID_052_SYNC_LAUNCHER_RESOLUTION_TO_SETTINGS
                 // defaults.bin provides Android defaults, but an existing user
                 // settings.cfg has higher precedence. ChromeOS can therefore retain
                 // a previously persisted physical display size (for example

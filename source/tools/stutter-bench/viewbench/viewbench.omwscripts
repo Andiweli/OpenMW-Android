@@ -1,0 +1,2 @@
+GLOBAL: scripts/viewbench/global.lua
+PLAYER: scripts/viewbench/player.lua
