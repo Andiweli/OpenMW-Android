@@ -109,8 +109,25 @@ failed" or as warnings repeated thousands of times.
 
 gl4es (libGL.so) patches are separate: `buildscripts/patches/gl4es/*.py` in the
 `PATCH_COMMAND` of the gl4es ExternalProject in `buildscripts/CMakeLists.txt`
-(`apply-powervr-packed-depth-stencil.py`, `apply-linear-preproc.py`). Rebuild
-them with `tools/build-gl4es-0523.sh` (direct ndk-build, OpenMW untouched).
+(`apply-powervr-packed-depth-stencil.py`, `apply-linear-preproc.py` and the three
+below). Rebuild them with `tools/build-gl4es-0523.sh` (direct ndk-build, OpenMW
+untouched).
+- `apply-dxt-pass.py`: DXT1/3/5 textures go to the driver compressed, with the
+  mipmaps of the file, instead of being decoded to RGBA8 (4-8 times the memory).
+  Only if the game's own GL context reports ES 3 and
+  `GL_EXT_texture_compression_s3tc`; other GPUs, sRGB, sizes that are not a
+  multiple of 4 and texture shrinking keep the decoder. logcat `LIBGL`: "DXT
+  textures are passed to the driver" or "decoded". `LIBGL_DXTPASS=0` in the
+  environment line switches it off for comparison.
+- `apply-shader-cache.py` (+ `shadercache.c`): converted shaders are kept in
+  `gl4es.shadercache` in the app's code cache folder (`LIBGL_SHADERCACHE`, set in
+  `GameActivity`), which Android empties on every app update. The key holds the
+  source, all gl4es settings and GPU features; another build of libGL.so starts
+  the file anew. At most 16 MB. logcat `LIBGL`: "shader cache: N shaders".
+  `LIBGL_SHADERCACHE=0` in the environment line switches it off.
+- `apply-late-init.py`: gl4es starts the driver in `JNI_OnLoad` instead of a library
+  constructor. In the constructor it held the linker lock and now and then
+  waited for ever for a driver thread: black screen at the start.
 
 Changes from 0.51 to 0.52: Patch 51 and `0002-static-osg-link.patch` are gone
 (0.52 fixes the sun ray view itself), as are the old fog and wet-world water
