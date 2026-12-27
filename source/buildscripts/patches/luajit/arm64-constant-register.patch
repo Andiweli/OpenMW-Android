@@ -1,0 +1,16 @@
+On arm64 a constant could be derived from a register that the current instruction has
+already overwritten. Integer arithmetic in loops with many variables gave wrong results.
+Fix proposed in https://github.com/LuaJIT/LuaJIT/issues/1564, not in LuaJIT yet.
+Drop this patch when LUAJIT_VERSION contains the fix.
+
+--- a/src/lj_emit_arm64.h
++++ b/src/lj_emit_arm64.h
+@@ -181,6 +181,8 @@
+ static int emit_kdelta(ASMState *as, Reg rd, uint64_t k, int is64)
+ {
+   RegSet work = (~as->freeset & RSET_GPR) | RID2RSET(RID_GL);
++  Reg rdcur = IR(as->curins)->r;
++  if (ra_hasreg(rdcur)) rset_clear(work, rdcur);
+   while (work) {
+     Reg r = rset_picktop(work);
+     IRRef ref = regcost_ref(as->cost[r]);

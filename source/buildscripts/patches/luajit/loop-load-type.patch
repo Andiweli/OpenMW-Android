@@ -1,0 +1,18 @@
+Tables that mix whole numbers and fractions could make the loop optimizer use a load of
+the wrong number type, which ended in an invalid arm64 instruction (crash). Such a loop
+is now left without this optimization. Issue without a fix in LuaJIT so far:
+https://github.com/LuaJIT/LuaJIT/issues/1562
+Drop this patch when LUAJIT_VERSION contains a fix.
+
+--- a/src/lj_opt_loop.c
++++ b/src/lj_opt_loop.c
+@@ -365,6 +365,9 @@
+ 	    irr = IR(ref);
+ 	    goto phiconv;
+ 	  }
++	} else if (ref != REF_DROP && ref > invar && !irt_sametype(t, irr->t) &&
++		   !(irt_isinteger(t) && irt_isinteger(irr->t))) {
++	  lj_trace_err(J, LJ_TRERR_TYPEINS);  /* Forwarded load of another type. */
+ 	} else if (ref != REF_DROP && ref > invar &&
+ 		   ((irr->o == IR_CONV && irr->op1 < invar) ||
+ 		    (irr->o == IR_ALEN && irr->op2 < invar &&

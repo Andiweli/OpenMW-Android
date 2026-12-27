@@ -48,9 +48,9 @@ set(OSG_HASH SHA256=aea196550f02974d6d09291c5d83b51ca6a03b3767e234a8c0e21322927d
 set(LZ4_VERSION 1.9.3)
 set(LZ4_HASH SHA256=030644df4611007ff7dc962d981f390361e6c97a34e5cbc393ddfbe019ffe2c1)
 
-# https://luajit.org/download.html
-set(LUAJIT_VERSION 505e2c03de35e2718eef0d2d3660712e06dadf1f)
-set(LUAJIT_HASH SHA256=409f7fe570d3c16558e594421c47bdd130238323c9d6fd6c83dedd2aaeb082a8)
+# https://luajit.org/download.html, branch v2.1, 28 November 2026
+set(LUAJIT_VERSION b82d612fe6d4d9901e63cb9fb9d7ddd201b03180)
+set(LUAJIT_HASH SHA256=f3d3ac2702e8fac5e7db30d8ac8092e5180113f769d6f5ae0ac88d1f79c2ae9e)
 
 # OpenMW 0.52.0 Final: immutable commit behind tag openmw-0.52.0
 set(OPENMW_VERSION 6624b6b9355a58d3f6f79a629c9694d904dc1b3c)
@@ -429,6 +429,10 @@ URL https://github.com/LuaJIT/LuaJIT/archive/${LUAJIT_VERSION}.tar.gz
 #        URL_HASH ${LUAJIT_HASH}
         DOWNLOAD_DIR ${download_dir}
 
+        PATCH_COMMAND patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/luajit/arm64-constant-register.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/luajit/loop-load-type.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/luajit/android-unwind-compiled-code.patch
+
         BUILD_IN_SOURCE 1
 
         CONFIGURE_COMMAND ""
@@ -439,6 +443,7 @@ URL https://github.com/LuaJIT/LuaJIT/archive/${LUAJIT_VERSION}.tar.gz
         INSTALL_COMMAND ${wrapper_command} $(MAKE) install
         ${LUAJIT_MAKE_FLAGS}
         COMMAND bash -c "rm ${prefix}/lib/libluajit*.so*"
+        COMMAND bash -c "echo ${LUAJIT_VERSION} > ${prefix}/lib/luajit-commit.txt"
 )
 
 ExternalProject_Add(zlib
