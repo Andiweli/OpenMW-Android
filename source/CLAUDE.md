@@ -39,7 +39,7 @@ owner keeps it locally as `E:\Development\Android\OpenMW\OpenMW-Android`.
 
 `app/build.gradle`: `openMwVersionCode` / `openMwAndroidVersionName`
 (lines ~11–12) **and** the identity check (lines ~149–151) must match, e.g.
-`5201` / `0.52.0-1`. Bump the version when a released version gets new
+`5202` / `0.52.0-2`. Bump the version when a released version gets new
 changes.
 
 ## Build gate (`verifyOpenMwPayload` in app/build.gradle)
@@ -164,6 +164,18 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   lookup where the sun adds no light (vertex lighting) or the water has no
   glint, 2-3 instead of 11 depth reads on deep water, two wave texture reads
   only while it rains. The picture stays the same.
+- Patch `apply-android-controller-menus.py` (0.52.0-2, issue #31), host test
+  `tools/tests/run-controller-menu-tests.py`: a held D-pad button repeats in the
+  menus (0.4 s, then every 0.08 s) by sending the whole button event again
+  through `gamepadToGuiControl`, so it works with and without "controller
+  menus"; no extra Lua event. The left stick click (gamepad cursor on/off) is a
+  separate choice (`CursorChoice`) that touch does not reset: per window with
+  "controller menus", for all menus without. Every other caller of
+  `setGamepadGuiCursorEnabled` (Lua, window change) drops the choice.
+- Patch `apply-android-gendered-ranks.py` (0.52.0-2, issue #30), docs
+  `tools/GENDERED-RANKS.md`, host test `tools/tests/run-gender-markers-tests.py`:
+  `{male|female}` in faction rank names. Our own extension, other OpenMW
+  versions show the marker as text.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private
@@ -264,6 +276,33 @@ stick / free / fixed), `RightLook.kt` (right stick or swipe area). Layout editor
 purpose – the owner wants it that way.
 
 ## Performance notes (Retroid Pocket Flip 2 / Adreno 650)
+
+0.52.0-2 against 0.52.0-1 (27.12.2026, same setup as below, average of two runs):
+
+| View (fps) | -1 1080p | -2 1080p | -1 50 % | -2 50 % |
+|---|---|---|---|---|
+| Seyda Neen water | 35.8 | 44.8 | 46.0 | 49.2 |
+| Balmora day | 43.7 | 55.4 | 53.1 | 57.9 |
+| Seyda Neen sunset | 36.5 | 46.0 | 49.2 | 51.0 |
+| Vivec | 41.6 | 45.1 | 44.5 | 46.1 |
+| Underwater | 35.0 | 44.0 | 52.8 | 58.3 |
+| Balmora night | 45.7 | 50.4 | 49.5 | 53.0 |
+| Seyda Neen rain | 25.6 | 35.7 | 37.0 | 39.3 |
+| Balmora temple | 60 | 60 | 60 | 60 |
+
+- Graphics memory of the process (`/sys/class/kgsl/kgsl/proc/<pid>/kernel`,
+  readable without root) 643-813 -> 544-592 MB at 1080p, 518-691 -> 415-552 MB
+  at 50 % (DXT textures stay compressed).
+- Starts until the save runs: 41 of 41 worked, 12.3 s as before. The shader cache
+  does not shorten the start with a save measurably here.
+- `cellbench` (960x540): 59.8 fps and 15 hitches over 50 ms as in -1, longest
+  191 -> 114 ms (one run each).
+- Slowest 5 % of the frames under water at 1080p: 36 ms instead of 30-33 ms in both
+  runs, although the average is better. The GPU is no longer fully busy there
+  (86 instead of 98 %), so short CPU peaks may show; not examined.
+- Menu tests with real input: `sendevent` on the controller and touch panel event
+  devices works from the adb shell. The first stick value after a start is
+  taken as the rest position, so send a small one first.
 
 0.52.0-1 against 0.51.0-24 (24.12.2026, same save, mods and settings, shadows
 "high", OMWFX on, 60 fps cap; `tools/stutter-bench/`):
