@@ -1,0 +1,183 @@
+Every map of modes and attributes (one pair per texture unit) remembers whether an
+entry was marked as changed, so maps without changes are not walked on every draw.
+
+--- a/include/osg/State
++++ b/include/osg/State
+@@ -1058,10 +1058,22 @@ class OSG_EXPORT State : public Referenced
+
+         };
+
+-        typedef std::map<StateAttribute::GLMode,ModeStack>              ModeMap;
++        /** _dirty is false only if no entry is marked as changed. Access by key sets it, as the entry may be changed then.*/
++        struct ModeMap : public std::map<StateAttribute::GLMode,ModeStack>
++        {
++            ModeMap() : _dirty(true) {}
++            ModeStack& operator[](const StateAttribute::GLMode& key) { _dirty = true; return std::map<StateAttribute::GLMode,ModeStack>::operator[](key); }
++            bool _dirty;
++        };
+         typedef std::vector<ModeMap>                                    TextureModeMapList;
+
+-        typedef std::map<StateAttribute::TypeMemberPair,AttributeStack> AttributeMap;
++        /** _dirty is false only if no entry is marked as changed. Access by key sets it, as the entry may be changed then.*/
++        struct AttributeMap : public std::map<StateAttribute::TypeMemberPair,AttributeStack>
++        {
++            AttributeMap() : _dirty(true) {}
++            AttributeStack& operator[](const StateAttribute::TypeMemberPair& key) { _dirty = true; return std::map<StateAttribute::TypeMemberPair,AttributeStack>::operator[](key); }
++            bool _dirty;
++        };
+         typedef std::vector<AttributeMap>                               TextureAttributeMapList;
+
+         typedef std::map<std::string, UniformStack>                     UniformMap;
+@@ -1371,6 +1383,9 @@ class OSG_EXPORT State : public Referenced
+
+         void loadModelViewMatrix();
+
++        /** For code that changes entries of the mode and attribute maps through iterators.*/
++        void dirtyAllMaps();
++
+
+         bool _isSecondaryColorSupported;
+         bool _isFogCoordSupported;
+@@ -1623,6 +1638,13 @@ inline void State::popDefineList(DefineMap& defineMap,const StateSet::DefineList
+
+ inline void State::applyModeList(ModeMap& modeMap,const StateSet::ModeList& modeList)
+ {
++    if (modeList.empty())
++    {
++        applyModeMap(modeMap);
++        return;
++    }
++    modeMap._dirty = true;
++
+     StateSet::ModeList::const_iterator ds_mitr = modeList.begin();
+     ModeMap::iterator this_mitr=modeMap.begin();
+
+@@ -1745,6 +1767,13 @@ inline void State::applyModeList(ModeMap& modeMap,const StateSet::ModeList& mode
+
+ inline void State::applyModeListOnTexUnit(unsigned int unit,ModeMap& modeMap,const StateSet::ModeList& modeList)
+ {
++    if (modeList.empty())
++    {
++        applyModeMapOnTexUnit(unit,modeMap);
++        return;
++    }
++    modeMap._dirty = true;
++
+     StateSet::ModeList::const_iterator ds_mitr = modeList.begin();
+     ModeMap::iterator this_mitr=modeMap.begin();
+
+@@ -1867,6 +1896,13 @@ inline void State::applyModeListOnTexUnit(unsigned int unit,ModeMap& modeMap,con
+
+ inline void State::applyAttributeList(AttributeMap& attributeMap,const StateSet::AttributeList& attributeList)
+ {
++    if (attributeList.empty())
++    {
++        applyAttributeMap(attributeMap);
++        return;
++    }
++    attributeMap._dirty = true;
++
+     StateSet::AttributeList::const_iterator ds_aitr=attributeList.begin();
+
+     AttributeMap::iterator this_aitr=attributeMap.begin();
+@@ -1985,6 +2021,13 @@ inline void State::applyAttributeList(AttributeMap& attributeMap,const StateSet:
+
+ inline void State::applyAttributeListOnTexUnit(unsigned int unit,AttributeMap& attributeMap,const StateSet::AttributeList& attributeList)
+ {
++    if (attributeList.empty())
++    {
++        applyAttributeMapOnTexUnit(unit,attributeMap);
++        return;
++    }
++    attributeMap._dirty = true;
++
+     StateSet::AttributeList::const_iterator ds_aitr=attributeList.begin();
+
+     AttributeMap::iterator this_aitr=attributeMap.begin();
+@@ -2203,6 +2246,9 @@ inline void State::applyDefineList(DefineMap& defineMap, const StateSet::DefineL
+
+ inline void State::applyModeMap(ModeMap& modeMap)
+ {
++    if (!modeMap._dirty) return;
++    modeMap._dirty = false;
++
+     for(ModeMap::iterator mitr=modeMap.begin();
+         mitr!=modeMap.end();
+         ++mitr)
+@@ -2229,6 +2275,9 @@ inline void State::applyModeMap(ModeMap& modeMap)
+
+ inline void State::applyModeMapOnTexUnit(unsigned int unit,ModeMap& modeMap)
+ {
++    if (!modeMap._dirty) return;
++    modeMap._dirty = false;
++
+     for(ModeMap::iterator mitr=modeMap.begin();
+         mitr!=modeMap.end();
+         ++mitr)
+@@ -2255,6 +2304,9 @@ inline void State::applyModeMapOnTexUnit(unsigned int unit,ModeMap& modeMap)
+
+ inline void State::applyAttributeMap(AttributeMap& attributeMap)
+ {
++    if (!attributeMap._dirty) return;
++    attributeMap._dirty = false;
++
+     for(AttributeMap::iterator aitr=attributeMap.begin();
+         aitr!=attributeMap.end();
+         ++aitr)
+@@ -2279,6 +2331,9 @@ inline void State::applyAttributeMap(AttributeMap& attributeMap)
+
+ inline void State::applyAttributeMapOnTexUnit(unsigned int unit,AttributeMap& attributeMap)
+ {
++    if (!attributeMap._dirty) return;
++    attributeMap._dirty = false;
++
+     for(AttributeMap::iterator aitr=attributeMap.begin();
+         aitr!=attributeMap.end();
+         ++aitr)
+--- a/src/osg/State.cpp
++++ b/src/osg/State.cpp
+@@ -361,6 +361,8 @@ void State::reset()
+ {
+     OSG_NOTICE<<std::endl<<"State::reset() *************************** "<<std::endl;
+
++    dirtyAllMaps();
++
+ #if 1
+     for(ModeMap::iterator mitr=_modeMap.begin();
+         mitr!=_modeMap.end();
+@@ -953,6 +955,7 @@ void State::haveAppliedAttribute(AttributeMap& attributeMap,StateAttribute::Type
+     {
+         AttributeStack& as = itr->second;
+         as.last_applied_attribute = 0L;
++        attributeMap._dirty = true;
+
+         // will need to update this attribute on next apply so set it to changed.
+         as.changed = true;
+@@ -987,8 +990,18 @@ const StateAttribute* State::getLastAppliedAttribute(const AttributeMap& attribu
+     }
+ }
+
++void State::dirtyAllMaps()
++{
++    _modeMap._dirty = true;
++    _attributeMap._dirty = true;
++    for(unsigned int i=0; i<_textureModeMapList.size(); ++i) _textureModeMapList[i]._dirty = true;
++    for(unsigned int i=0; i<_textureAttributeMapList.size(); ++i) _textureAttributeMapList[i]._dirty = true;
++}
++
+ void State::dirtyAllModes()
+ {
++    dirtyAllMaps();
++
+     for(ModeMap::iterator mitr=_modeMap.begin();
+         mitr!=_modeMap.end();
+         ++mitr)
+@@ -1017,6 +1030,8 @@ void State::dirtyAllModes()
+
+ void State::dirtyAllAttributes()
+ {
++    dirtyAllMaps();
++
+     for(AttributeMap::iterator aitr=_attributeMap.begin();
+         aitr!=_attributeMap.end();
+         ++aitr)

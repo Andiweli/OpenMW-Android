@@ -1,0 +1,114 @@
+A state graph node can ask for the vertex positions only. The shadow bin of OpenMW
+sets this for casters without an alpha test.
+Needs patches/openmw052/apply-android-shadow-positions.py.
+
+--- a/include/osg/State
++++ b/include/osg/State
+@@ -313,6 +313,10 @@ class OSG_EXPORT State : public Referenced
+         void glReadBuffer(GLenum buffer);
+         GLenum getReadBuffer() const { return _readBuffer; }
+
++        /** Let osg::Geometry set up the vertex positions only. Has no effect on vertex array objects.*/
++        inline void setPositionOnly(bool flag) { _positionOnly = flag; }
++        inline bool getPositionOnly() const { return _positionOnly; }
++
+
+         /** Set whether a particular OpenGL mode is valid in the current graphics context.
+           * Use to disable OpenGL modes that are not supported by current graphics drivers/context.*/
+@@ -1113,6 +1117,7 @@ class OSG_EXPORT State : public Referenced
+
+         GLenum                      _drawBuffer;
+         GLenum                      _readBuffer;
++        bool                        _positionOnly;
+
+         ref_ptr<const RefMatrix>    _identity;
+         ref_ptr<const RefMatrix>    _initialViewMatrix;
+--- a/include/osgUtil/StateGraph
++++ b/include/osgUtil/StateGraph
+@@ -14,6 +14,8 @@
+ #ifndef OSGUTIL_STATEGRAPH
+ #define OSGUTIL_STATEGRAPH 1
+
++#define OSGUTIL_STATEGRAPH_POSITION_ONLY 1
++
+ #include <osg/Matrix>
+ #include <osg/Drawable>
+ #include <osg/StateSet>
+@@ -65,6 +67,9 @@ class OSGUTIL_EXPORT StateGraph : public osg::Object
+
+         bool                                _dynamic;
+
++        /** The leaves only need the vertex positions, set by the depth-only shadow pass.*/
++        bool                                _positionOnly;
++
+         StateGraph():
+             _parent(NULL),
+             _stateset(NULL),
+@@ -72,7 +77,8 @@ class OSGUTIL_EXPORT StateGraph : public osg::Object
+             _averageDistance(0),
+             _minimumDistance(0),
+             _userData(NULL),
+-            _dynamic(false)
++            _dynamic(false),
++            _positionOnly(false)
+         {
+         }
+
+@@ -83,7 +89,8 @@ class OSGUTIL_EXPORT StateGraph : public osg::Object
+             _averageDistance(0),
+             _minimumDistance(0),
+             _userData(NULL),
+-            _dynamic(false)
++            _dynamic(false),
++            _positionOnly(false)
+         {
+             if (_parent) _depth = _parent->_depth + 1;
+
+--- a/src/osg/Geometry.cpp
++++ b/src/osg/Geometry.cpp
+@@ -952,6 +952,12 @@ void Geometry::drawVertexArraysImplementation(RenderInfo& renderInfo) const
+     if( _vertexArray.valid() )
+         vas->setVertexArray(state, _vertexArray.get());
+
++    if (state.getPositionOnly() && _vertexArray.valid() && !handleVertexAttributes && !state.useVertexArrayObject(_useVertexArrayObject))
++    {
++        vas->applyDisablingOfVertexAttributes(state);
++        return;
++    }
++
+     if (_normalArray.valid() && _normalArray->getBinding()==osg::Array::BIND_PER_VERTEX)
+         vas->setNormalArray(state, _normalArray.get());
+
+--- a/src/osg/State.cpp
++++ b/src/osg/State.cpp
+@@ -55,6 +55,8 @@ State::State():
+     _drawBuffer = GL_INVALID_ENUM; // avoid the lazy state mechanism from ignoring the first call to State::glDrawBuffer() to make sure it's always passed to OpenGL
+     _readBuffer = GL_INVALID_ENUM; // avoid the lazy state mechanism from ignoring the first call to State::glReadBuffer() to make sure it's always passed to OpenGL
+
++    _positionOnly = false;
++
+     _identity = new osg::RefMatrix(); // default RefMatrix constructs to identity.
+     _initialViewMatrix = _identity;
+     _projection = _identity;
+--- a/src/osgUtil/RenderLeaf.cpp
++++ b/src/osgUtil/RenderLeaf.cpp
+@@ -60,7 +60,9 @@ void RenderLeaf::render(osg::RenderInfo& renderInfo,RenderLeaf* previous)
+         if (state.getUseModelViewAndProjectionUniforms()) state.applyModelViewAndProjectionUniformsIfRequired();
+
+         // draw the drawable
++        state.setPositionOnly(_parent->_positionOnly);
+         _drawable->draw(renderInfo);
++        state.setPositionOnly(false);
+     }
+     else
+     {
+@@ -78,7 +80,9 @@ void RenderLeaf::render(osg::RenderInfo& renderInfo,RenderLeaf* previous)
+         if (state.getUseModelViewAndProjectionUniforms()) state.applyModelViewAndProjectionUniformsIfRequired();
+
+         // draw the drawable
++        state.setPositionOnly(_parent->_positionOnly);
+         _drawable->draw(renderInfo);
++        state.setPositionOnly(false);
+     }
+
+     if (_dynamic)

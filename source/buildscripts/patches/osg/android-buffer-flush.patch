@@ -1,0 +1,63 @@
+The per-frame search for buffers to delete visits every buffer size and locks a
+mutex each time. It is skipped while nothing was released.
+
+--- a/include/osg/BufferObject
++++ b/include/osg/BufferObject
+@@ -18,6 +18,7 @@
+ #include <osg/GL>
+ #include <osg/GLExtensions>
+ #include <osg/Object>
++#include <OpenThreads/Atomic>
+ #include <osg/buffered_value>
+ #include <osg/FrameStamp>
+ #include <osg/GLObjects>
+@@ -364,6 +365,9 @@ class OSG_EXPORT GLBufferObjectManager : public GraphicsObjectManager
+
+         GLBufferObjectSet* getGLBufferObjectSet(const BufferObjectProfile& profile);
+
++        /** Thread safe. Tells the next flushDeletedGLObjects() that a set has pending orphans.*/
++        void setHasPendingOrphans() { _hasPendingOrphans.exchange(1); }
++
+         void newFrame(osg::FrameStamp* fs);
+         void resetStats();
+         void reportStats(std::ostream& out);
+@@ -392,6 +396,7 @@ class OSG_EXPORT GLBufferObjectManager : public GraphicsObjectManager
+         unsigned int            _currGLBufferObjectPoolSize;
+         unsigned int            _maxGLBufferObjectPoolSize;
+         GLBufferObjectSetMap    _glBufferObjectSetMap;
++        OpenThreads::Atomic     _hasPendingOrphans;
+
+         unsigned int            _frameNumber;
+
+--- a/src/osg/BufferObject.cpp
++++ b/src/osg/BufferObject.cpp
+@@ -795,6 +795,7 @@ void GLBufferObjectSet::orphan(GLBufferObject* to)
+     // list.  This double buffered approach to handling orphaned TO's is used
+     // to avoid having to mutex the process of appling active TO's.
+     _pendingOrphanedGLBufferObjects.push_back(to);
++    _parent->setHasPendingOrphans();
+ }
+
+ void GLBufferObjectSet::remove(GLBufferObject* to)
+@@ -977,14 +978,20 @@ void GLBufferObjectManager::discardAllDeletedGLObjects()
+
+ void GLBufferObjectManager::flushDeletedGLObjects(double currentTime, double& availableTime)
+ {
++    // There is a set, each with a mutex, for every distinct buffer size.
++    if (_hasPendingOrphans.exchange(0)==0 && _numOrphanedGLBufferObjects==0) return;
++
+     ElapsedTime elapsedTime(&(getDeleteTime()));
+
+-    for(GLBufferObjectSetMap::iterator itr = _glBufferObjectSetMap.begin();
++    GLBufferObjectSetMap::iterator itr = _glBufferObjectSetMap.begin();
++    for(;
+         (itr != _glBufferObjectSetMap.end()) && (availableTime > 0.0);
+         ++itr)
+     {
+         (*itr).second->flushDeletedGLBufferObjects(currentTime, availableTime);
+     }
++
++    if (itr != _glBufferObjectSetMap.end()) setHasPendingOrphans();
+ }
+
+ void GLBufferObjectManager::newFrame(osg::FrameStamp* fs)

@@ -1,0 +1,351 @@
+The data of the next draw calls and of the next child node is loaded into the CPU cache
+while the current one is processed. The order of the draw calls and the calls themselves
+stay the same. OPENMW_ANDROID_PREFETCH=0 switches it off for comparisons.
+Needs android-shadow-positions.patch and patches/openmw052/apply-android-water-prefetch.py.
+
+--- /dev/null
++++ b/include/osg/Prefetch
+@@ -0,0 +1,58 @@
++#ifndef OSG_PREFETCH
++#define OSG_PREFETCH 1
++
++#include <osg/Drawable>
++
++#include <cstddef>
++#include <cstdlib>
++
++#if defined(__GNUC__)
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Winvalid-offsetof"
++#endif
++
++namespace osg {
++
++/** A prefetch never faults, so the addresses may lie beyond the end of an object.*/
++inline void prefetch(const void* object, std::size_t offset = 0)
++{
++    __builtin_prefetch(static_cast<const char*>(object) + offset);
++}
++
++inline void prefetchForWrite(const void* object, std::size_t offset = 0)
++{
++    __builtin_prefetch(static_cast<const char*>(object) + offset, 1);
++}
++
++/** Objects need not start at a cache line, so a range needs its last byte as well.*/
++inline void prefetchRange(const void* object, std::size_t begin, std::size_t end)
++{
++    for (std::size_t offset = begin; offset < end; offset += 64) prefetch(object, offset);
++    prefetch(object, end-1);
++}
++
++/** OPENMW_ANDROID_PREFETCH=0 switches the prefetches off for comparisons.*/
++inline bool prefetchEnabled()
++{
++    static const bool enabled = !std::getenv("OPENMW_ANDROID_PREFETCH") || *std::getenv("OPENMW_ANDROID_PREFETCH")!='0';
++    return enabled;
++}
++
++/** What a visitor reads of a node first: the vtable, the members of osg::Node from the bounding
++  * sphere on, and the children of a group or the bounding box of a drawable.*/
++struct NodePrefetch : public Drawable
++{
++    static inline void run(const Node* node)
++    {
++        prefetch(node);
++        prefetchRange(node, offsetof(NodePrefetch, _boundingSphere), offsetof(NodePrefetch, _boundingBox)+sizeof(BoundingBox));
++    }
++};
++
++}
++
++#if defined(__GNUC__)
++#pragma GCC diagnostic pop
++#endif
++
++#endif
+--- /dev/null
++++ b/include/osgUtil/PrefetchLeaves
+@@ -0,0 +1,169 @@
++#ifndef OSGUTIL_PREFETCHLEAVES
++#define OSGUTIL_PREFETCHLEAVES 1
++
++#include <osg/Geometry>
++#include <osg/Prefetch>
++#include <osgUtil/RenderLeaf>
++#include <osgUtil/StateGraph>
++
++#if defined(__GNUC__)
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Winvalid-offsetof"
++#endif
++
++namespace osgUtil {
++
++namespace PrefetchDetail {
++
++// The classes below are never created. They only give the compiler access to the
++// offsets of protected members.
++
++struct ArrayMembers : public osg::Array
++{
++    static inline void fetch(const osg::Array* array)
++    {
++        if (array) osg::prefetchRange(array, offsetof(ArrayMembers, _modifiedCount), offsetof(ArrayMembers, _binding)+sizeof(Binding));
++    }
++};
++
++struct BufferObjectMembers : public osg::BufferObject
++{
++    static inline void fetch(const osg::BufferData* data)
++    {
++        if (data && data->getBufferObject()) osg::prefetch(data->getBufferObject(), offsetof(BufferObjectMembers, _glBufferObjects));
++    }
++};
++
++struct ReferencedMembers : public osg::Referenced
++{
++    static inline void fetchCount(const osg::Referenced* object)
++    {
++        osg::prefetchForWrite(object, offsetof(ReferencedMembers, _refCount));
++    }
++};
++
++struct DrawableMembers : public osg::Drawable
++{
++    // The draw flags at the end of the drawable and all members of the geometry.
++    static inline void fetch(const osg::Drawable* drawable)
++    {
++        osg::prefetch(drawable);
++        osg::prefetchRange(drawable, offsetof(DrawableMembers, _supportsDisplayList), sizeof(osg::Geometry));
++    }
++};
++
++inline osg::GLBufferObject* getGLBufferObject(const osg::BufferData* data, unsigned int contextID)
++{
++    return data ? data->getGLBufferObject(contextID) : 0;
++}
++
++inline void fetchGLBufferObject(const osg::BufferData* data, unsigned int contextID)
++{
++    if (osg::GLBufferObject* object = getGLBufferObject(data, contextID))
++    {
++        osg::prefetchForWrite(&object->getGLObjectID());
++        osg::prefetchForWrite(&object->_next);
++        osg::prefetchForWrite(&object->_frameLastUsed);
++    }
++}
++
++// GLBufferObjectSet::moveToBack() writes to the neighbours in the list.
++inline void fetchNeighbours(const osg::BufferData* data, unsigned int contextID)
++{
++    if (osg::GLBufferObject* object = getGLBufferObject(data, contextID))
++    {
++        if (object->_previous) osg::prefetchForWrite(&object->_previous->_next);
++        if (object->_next) osg::prefetchForWrite(&object->_next->_previous);
++    }
++}
++
++inline void fetchLeafObjects(const RenderLeaf& leaf)
++{
++    if (const osg::Drawable* drawable = leaf.getDrawable()) DrawableMembers::fetch(drawable);
++    if (const osg::RefMatrix* matrix = leaf._modelview.get())
++    {
++        ReferencedMembers::fetchCount(matrix);
++        osg::prefetchRange(matrix->ptr(), 0, 16*sizeof(osg::RefMatrix::value_type));
++    }
++    if (leaf._parent)
++    {
++        osg::prefetch(&leaf._parent->_parent);
++        osg::prefetch(&leaf._parent->_positionOnly);
++    }
++}
++
++inline const osg::PrimitiveSet* firstPrimitiveSet(const osg::Geometry& geometry)
++{
++    return geometry.getPrimitiveSetList().empty() ? 0 : geometry.getPrimitiveSetList().front().get();
++}
++
++inline const osg::Array* firstTexCoordArray(const osg::Geometry& geometry)
++{
++    return geometry.getTexCoordArrayList().empty() ? 0 : geometry.getTexCoordArrayList().front().get();
++}
++
++}
++
++/** Call before drawing leaf number index. Each distance reads only what the larger distances have fetched.
++  * get(i) returns the leaf number i. Leaves already drawn are not read, their drawables may be in use by the next frame.*/
++template <class Get>
++inline void prefetchLeaves(const Get& get, std::size_t index, std::size_t size, unsigned int contextID)
++{
++    using namespace PrefetchDetail;
++
++    const auto geometryAt = [&](std::size_t distance) -> const osg::Geometry*
++    {
++        if (size-index<=distance) return 0;
++        const osg::Drawable* drawable = get(index+distance)->getDrawable();
++        return drawable ? drawable->asGeometry() : 0;
++    };
++
++    if (size-index>6)
++    {
++        const RenderLeaf* leaf = get(index+6);
++        osg::prefetch(&leaf->_parent);
++        osg::prefetch(&leaf->_dynamic);
++    }
++
++    if (size-index>5) fetchLeafObjects(*get(index+5));
++
++    if (const osg::Geometry* geometry = geometryAt(4))
++    {
++        ArrayMembers::fetch(geometry->getVertexArray());
++        if (!get(index+4)->_parent->_positionOnly)
++        {
++            ArrayMembers::fetch(geometry->getNormalArray());
++            ArrayMembers::fetch(geometry->getColorArray());
++            if (!geometry->getTexCoordArrayList().empty()) osg::prefetch(&geometry->getTexCoordArrayList().front());
++        }
++        if (!geometry->getPrimitiveSetList().empty()) osg::prefetch(&geometry->getPrimitiveSetList().front());
++    }
++
++    if (const osg::Geometry* geometry = geometryAt(3))
++    {
++        BufferObjectMembers::fetch(geometry->getVertexArray());
++        if (!get(index+3)->_parent->_positionOnly) ArrayMembers::fetch(firstTexCoordArray(*geometry));
++        if (const osg::PrimitiveSet* primitives = firstPrimitiveSet(*geometry))
++            osg::prefetchRange(primitives, 0, sizeof(osg::DrawElementsUShort));
++    }
++
++    if (const osg::Geometry* geometry = geometryAt(2))
++    {
++        fetchGLBufferObject(geometry->getVertexArray(), contextID);
++        BufferObjectMembers::fetch(firstPrimitiveSet(*geometry));
++    }
++
++    if (const osg::Geometry* geometry = geometryAt(1))
++    {
++        fetchNeighbours(geometry->getVertexArray(), contextID);
++        fetchGLBufferObject(firstPrimitiveSet(*geometry), contextID);
++    }
++}
++
++}
++
++#if defined(__GNUC__)
++#pragma GCC diagnostic pop
++#endif
++
++#endif
+--- a/src/osg/CMakeLists.txt
++++ b/src/osg/CMakeLists.txt
+@@ -141,6 +141,7 @@ SET(TARGET_H
+     ${HEADER_PATH}/PrimitiveSet
+     ${HEADER_PATH}/PrimitiveSetIndirect
+     ${HEADER_PATH}/PrimitiveRestartIndex
++    ${HEADER_PATH}/Prefetch
+     ${HEADER_PATH}/Program
+     ${HEADER_PATH}/Projection
+     ${HEADER_PATH}/ProxyNode
+--- a/src/osg/Group.cpp
++++ b/src/osg/Group.cpp
+@@ -17,6 +17,7 @@
+ #include <osg/OccluderNode>
+ #include <osg/Geometry>
+ #include <osg/Notify>
++#include <osg/Prefetch>
+
+ #include <stdio.h>
+ #include <math.h>
+@@ -56,10 +57,13 @@ Group::~Group()
+
+ void Group::traverse(NodeVisitor& nv)
+ {
++    const bool prefetch = prefetchEnabled();
++
+     for(NodeList::iterator itr=_children.begin();
+         itr!=_children.end();
+         ++itr)
+     {
++        if (prefetch && itr+1!=_children.end()) NodePrefetch::run((itr+1)->get());
+         (*itr)->accept(nv);
+     }
+ }
+--- a/src/osgUtil/CMakeLists.txt
++++ b/src/osgUtil/CMakeLists.txt
+@@ -35,6 +35,7 @@ SET(TARGET_H
+     ${HEADER_PATH}/RayIntersector
+     ${HEADER_PATH}/ReflectionMapGenerator
+     ${HEADER_PATH}/RenderBin
++    ${HEADER_PATH}/PrefetchLeaves
+     ${HEADER_PATH}/RenderLeaf
+     ${HEADER_PATH}/RenderStage
+     ${HEADER_PATH}/ReversePrimitiveFunctor
+--- a/src/osgUtil/RenderBin.cpp
++++ b/src/osgUtil/RenderBin.cpp
+@@ -13,6 +13,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+
++#include <osgUtil/PrefetchLeaves>
+ #include <osgUtil/RenderBin>
+ #include <osgUtil/RenderStage>
+ #include <osgUtil/Statistics>
+@@ -432,6 +433,32 @@ void RenderBin::draw(osg::RenderInfo& renderInfo,RenderLeaf*& previous)
+     renderInfo.popRenderBin();
+ }
+
++/** Draws the leaves in the same order as drawImplementation(), from one list, so that the next ones are known.*/
++static void drawLeavesWithPrefetch(const RenderBin::RenderLeafList& leafList, const RenderBin::StateGraphList& graphs,
++    osg::RenderInfo& renderInfo, RenderLeaf*& previous)
++{
++    RenderBin::RenderLeafList leaves(leafList);
++    for(size_t i=0; i<graphs.size(); ++i)
++    {
++        if (i+4<graphs.size()) osg::prefetch(&graphs[i+4]->_leaves);
++        for(StateGraph::LeafList::const_iterator itr = graphs[i]->_leaves.begin();
++            itr != graphs[i]->_leaves.end();
++            ++itr)
++        {
++            leaves.push_back(itr->get());
++        }
++    }
++
++    const unsigned int contextID = renderInfo.getContextID();
++    const auto get = [&](size_t i) { return leaves[i]; };
++    for(size_t i=0; i<leaves.size(); ++i)
++    {
++        prefetchLeaves(get, i, leaves.size(), contextID);
++        leaves[i]->render(renderInfo,previous);
++        previous = leaves[i];
++    }
++}
++
+ void RenderBin::drawImplementation(osg::RenderInfo& renderInfo,RenderLeaf*& previous)
+ {
+     osg::State& state = *renderInfo.getState();
+@@ -458,9 +485,11 @@ void RenderBin::drawImplementation(osg::RenderInfo& renderInfo,RenderLeaf*& prev
+         rbitr->second->draw(renderInfo,previous);
+     }
+
++    const bool prefetch = osg::prefetchEnabled();
++
+     // draw fine grained ordering.
+     for(RenderLeafList::iterator rlitr= _renderLeafList.begin();
+-        rlitr!= _renderLeafList.end();
++        !prefetch && rlitr!= _renderLeafList.end();
+         ++rlitr)
+     {
+         RenderLeaf* rl = *rlitr;
+@@ -472,7 +501,11 @@ void RenderBin::drawImplementation(osg::RenderInfo& renderInfo,RenderLeaf*& prev
+     bool draw_forward = true; //(_sortMode!=SORT_BY_STATE) || (state.getFrameStamp()->getFrameNumber() % 2)==0;
+
+     // draw coarse grained ordering.
+-    if (draw_forward)
++    if (prefetch)
++    {
++        drawLeavesWithPrefetch(_renderLeafList, _stateGraphList, renderInfo, previous);
++    }
++    else if (draw_forward)
+     {
+         for(StateGraphList::iterator oitr=_stateGraphList.begin();
+             oitr!=_stateGraphList.end();

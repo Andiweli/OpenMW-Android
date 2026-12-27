@@ -1,0 +1,22 @@
+computeLocalToWorld() and its relatives call the transforms of a node path directly.
+They sent a visitor to every node, which also kept a copy of the path (with memory
+allocations) that nobody reads. Used for every light source, bone and emitter.
+
+--- a/src/osg/Transform.cpp
++++ b/src/osg/Transform.cpp
+@@ -75,12 +75,14 @@ class TransformVisitor : public NodeVisitor
+                 }
+             }
+
+-            // do the accumulation of the active part of nodepath.
++            // do the accumulation of the active part of nodepath, as accept() does but without
++            // keeping the visitor's own node path.
+             for(;
+                 i<nodePath.size();
+                 ++i)
+             {
+-                nodePath[i]->accept(*this);
++                Transform* transform = nodePath[i]->asTransform();
++                if (transform && validNodeMask(*transform)) apply(*transform);
+             }
+         }

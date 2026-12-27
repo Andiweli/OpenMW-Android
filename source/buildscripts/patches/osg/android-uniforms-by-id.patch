@@ -1,0 +1,303 @@
+Uniforms are found by the number of their name instead of its text, and only the
+uniforms that the current program uses are visited when state is applied. The old
+code compared names for every uniform of the state on every state change.
+Needs patches/openmw052/apply-android-uniform-stacks.py.
+
+--- a/include/osg/Program
++++ b/include/osg/Program
+@@ -295,33 +295,36 @@ class OSG_EXPORT Program : public osg::StateAttribute
+
+                 void resetAppliedUniforms() const
+                 {
+-                    _lastAppliedUniformList.clear();
++                    for(unsigned int i=0; i<_appliedUniforms.size(); ++i) _appliedUniforms[i]._uniform = 0;
+                 }
+
+
+-                inline void apply(const Uniform& uniform) const
++                inline unsigned int getNumActiveUniforms() const { return static_cast<unsigned int>(_appliedUniforms.size()); }
++                inline unsigned int getActiveUniformNameID(unsigned int slot) const { return _appliedUniforms[slot]._nameID; }
++
++                /** Index of an active uniform, -1 if the program does not use it.*/
++                inline int getUniformSlot(unsigned int nameID) const
++                {
++                    return nameID<_uniformSlots.size() ? _uniformSlots[nameID] : -1;
++                }
++
++                inline void applyToSlot(unsigned int slot, const Uniform& uniform) const
+                 {
+-                    GLint location = getUniformLocation(uniform.getNameID());
+-                    if (location>=0)
++                    AppliedUniform& applied = _appliedUniforms[slot];
++                    if (applied._uniform.get() != &uniform || applied._modifiedCount != uniform.getModifiedCount())
+                     {
+-                        const Uniform* lastAppliedUniform = _lastAppliedUniformList[location].first.get();
+-                        if (lastAppliedUniform != &uniform)
+-                        {
+-                            // new attribute
+-                            uniform.apply(_extensions.get(),location);
+-                            _lastAppliedUniformList[location].first = &uniform;
+-                            _lastAppliedUniformList[location].second = uniform.getModifiedCount();
+-                        }
+-                        else if (_lastAppliedUniformList[location].second != uniform.getModifiedCount())
+-                        {
+-                            // existing attribute has been modified
+-                            uniform.apply(_extensions.get(),location);
+-                            _lastAppliedUniformList[location].first = &uniform;
+-                            _lastAppliedUniformList[location].second = uniform.getModifiedCount();
+-                        }
++                        uniform.apply(_extensions.get(),applied._location);
++                        applied._uniform = &uniform;
++                        applied._modifiedCount = uniform.getModifiedCount();
+                     }
+                 }
+
++                inline void apply(const Uniform& uniform) const
++                {
++                    const int slot = getUniformSlot(uniform.getNameID());
++                    if (slot>=0) applyToSlot(slot, uniform);
++                }
++
+                 const ActiveUniformMap& getActiveUniforms() const {return _uniformInfoMap;}
+                 const ActiveVarInfoMap& getActiveAttribs() const {return _attribInfoMap;}
+                 const UniformBlockMap& getUniformBlocks() const {return _uniformBlockMap; }
+@@ -380,9 +383,18 @@ class OSG_EXPORT Program : public osg::StateAttribute
+                 ActiveVarInfoMap _attribInfoMap;
+                 UniformBlockMap _uniformBlockMap;
+
+-                typedef std::pair<osg::ref_ptr<const osg::Uniform>, unsigned int> UniformModifiedCountPair;
+-                typedef std::map<unsigned int, UniformModifiedCountPair> LastAppliedUniformList;
+-                mutable LastAppliedUniformList _lastAppliedUniformList;
++                struct AppliedUniform
++                {
++                    AppliedUniform(unsigned int nameID=0, GLint location=-1) : _nameID(nameID), _location(location), _modifiedCount(0) {}
++                    unsigned int _nameID;
++                    GLint _location;
++                    unsigned int _modifiedCount;
++                    osg::ref_ptr<const osg::Uniform> _uniform;
++                };
++
++                /** Index into _appliedUniforms by uniform name ID, -1 for names that are not active.*/
++                std::vector<int> _uniformSlots;
++                mutable std::vector<AppliedUniform> _appliedUniforms;
+
+                 typedef std::vector< ref_ptr<Shader> > ShaderList;
+                 ShaderList _shadersToDetach;
+--- a/include/osg/State
++++ b/include/osg/State
+@@ -14,6 +14,9 @@
+ #ifndef OSG_STATE
+ #define OSG_STATE 1
+
++/** Code that uses getUniformMap() must leave its entries in place.*/
++#define OSG_STATE_UNIFORMS_BY_ID 1
++
+ #include <osg/Export>
+ #include <osg/GLExtensions>
+ #include <osg/StateSet>
+@@ -1287,6 +1290,20 @@ class OSG_EXPORT State : public Referenced
+         ModeMap                                                         _modeMap;
+         AttributeMap                                                    _attributeMap;
+         UniformMap                                                      _uniformMap;
++
++        /** Entries of _uniformMap by uniform name ID. A std::map does not move its entries, and nobody may remove them.*/
++        std::vector<UniformStack*>                                      _uniformStacks;
++        std::vector<const StateSet::RefUniformPair*>                    _incomingUniforms;
++
++        inline UniformStack& getOrCreateUniformStack(UniformMap& uniformMap,const StateSet::UniformList::value_type& entry)
++        {
++            const unsigned int nameID = entry.second.first->getNameID();
++            if (nameID==~0u) return uniformMap[entry.first]; // uniform without a name
++            if (nameID>=_uniformStacks.size()) _uniformStacks.resize(nameID+1);
++            UniformStack*& us = _uniformStacks[nameID];
++            if (!us) us = &uniformMap[entry.first];
++            return *us;
++        }
+         DefineMap                                                       _defineMap;
+
+         TextureModeMapList                                              _textureModeMapList;
+@@ -1476,7 +1493,7 @@ inline void State::pushUniformList(UniformMap& uniformMap,const StateSet::Unifor
+         ++aitr)
+     {
+         // get the attribute stack for incoming type {aitr->first}.
+-        UniformStack& us = uniformMap[aitr->first];
++        UniformStack& us = getOrCreateUniformStack(uniformMap,*aitr);
+         if (us.uniformVec.empty())
+         {
+             // first pair so simply push incoming pair to back.
+@@ -1574,7 +1591,7 @@ inline void State::popUniformList(UniformMap& uniformMap,const StateSet::Uniform
+         ++aitr)
+     {
+         // get the attribute stack for incoming type {aitr->first}.
+-        UniformStack& us = uniformMap[aitr->first];
++        UniformStack& us = getOrCreateUniformStack(uniformMap,*aitr);
+         if (!us.uniformVec.empty())
+         {
+             us.uniformVec.pop_back();
+@@ -2084,78 +2101,36 @@ inline void State::applyAttributeListOnTexUnit(unsigned int unit,AttributeMap& a
+
+ }
+
+-inline void State::applyUniformList(UniformMap& uniformMap,const StateSet::UniformList& uniformList)
++inline void State::applyUniformList(UniformMap&,const StateSet::UniformList& uniformList)
+ {
+     if (!_lastAppliedProgramObject) return;
+
+-    StateSet::UniformList::const_iterator ds_aitr=uniformList.begin();
+-
+-    UniformMap::iterator this_aitr=uniformMap.begin();
+-
+-    while (this_aitr!=uniformMap.end() && ds_aitr!=uniformList.end())
++    const unsigned int numActive = _lastAppliedProgramObject->getNumActiveUniforms();
++    _incomingUniforms.assign(numActive, static_cast<const StateSet::RefUniformPair*>(NULL));
++    for(StateSet::UniformList::const_iterator itr=uniformList.begin();
++        itr!=uniformList.end();
++        ++itr)
+     {
+-        if (this_aitr->first<ds_aitr->first)
+-        {
+-            // note attribute type = this_aitr->first
+-            UniformStack& as = this_aitr->second;
+-            if (!as.uniformVec.empty())
+-            {
+-                _lastAppliedProgramObject->apply(*as.uniformVec.back().first);
+-            }
+-
+-            ++this_aitr;
+-
+-        }
+-        else if (ds_aitr->first<this_aitr->first)
+-        {
+-            _lastAppliedProgramObject->apply(*(ds_aitr->second.first.get()));
+-
+-            ++ds_aitr;
+-        }
+-        else
+-        {
+-            // this_mitr & ds_mitr refer to the same attribute, check the override
+-            // if any otherwise just apply the incoming attribute
+-
+-            UniformStack& as = this_aitr->second;
+-
+-            if (!as.uniformVec.empty() && (as.uniformVec.back().second & StateAttribute::OVERRIDE) && !(ds_aitr->second.second & StateAttribute::PROTECTED))
+-            {
+-                // override is on, just treat as a normal apply on uniform.
+-                _lastAppliedProgramObject->apply(*as.uniformVec.back().first);
+-            }
+-            else
+-            {
+-                // no override on or no previous entry, therefore consider incoming attribute.
+-                _lastAppliedProgramObject->apply(*(ds_aitr->second.first.get()));
+-            }
+-
+-            ++this_aitr;
+-            ++ds_aitr;
+-        }
++        const int slot = _lastAppliedProgramObject->getUniformSlot(itr->second.first->getNameID());
++        if (slot>=0) _incomingUniforms[slot] = &itr->second;
+     }
+
+-    // iterator over the remaining state attributes to apply any previous changes.
+-    for(;
+-        this_aitr!=uniformMap.end();
+-        ++this_aitr)
++    for(unsigned int slot=0; slot<numActive; ++slot)
+     {
+-        // note attribute type = this_aitr->first
+-        UniformStack& as = this_aitr->second;
+-        if (!as.uniformVec.empty())
++        const unsigned int nameID = _lastAppliedProgramObject->getActiveUniformNameID(slot);
++        const UniformStack* us = nameID<_uniformStacks.size() ? _uniformStacks[nameID] : NULL;
++        const StateSet::RefUniformPair* incoming = _incomingUniforms[slot];
++
++        const Uniform* uniform = NULL;
++        if (us && !us->uniformVec.empty() &&
++            (!incoming || ((us->uniformVec.back().second & StateAttribute::OVERRIDE) && !(incoming->second & StateAttribute::PROTECTED))))
+         {
+-            _lastAppliedProgramObject->apply(*as.uniformVec.back().first);
++            uniform = us->uniformVec.back().first;
+         }
+-    }
++        else if (incoming) uniform = incoming->first.get();
+
+-    // iterator over the remaining incoming attribute to apply any new attribute.
+-    for(;
+-        ds_aitr!=uniformList.end();
+-        ++ds_aitr)
+-    {
+-        _lastAppliedProgramObject->apply(*(ds_aitr->second.first.get()));
++        if (uniform) _lastAppliedProgramObject->applyToSlot(slot, *uniform);
+     }
+-
+ }
+
+ inline void State::applyDefineList(DefineMap& defineMap, const StateSet::DefineList& defineList)
+@@ -2328,18 +2303,7 @@ inline void State::applyAttributeMapOnTexUnit(unsigned int unit,AttributeMap& at
+
+ inline void State::applyUniformMap(UniformMap& uniformMap)
+ {
+-    if (!_lastAppliedProgramObject) return;
+-
+-    for(UniformMap::iterator aitr=uniformMap.begin();
+-        aitr!=uniformMap.end();
+-        ++aitr)
+-    {
+-        UniformStack& as = aitr->second;
+-        if (!as.uniformVec.empty())
+-        {
+-            _lastAppliedProgramObject->apply(*as.uniformVec.back().first);
+-        }
+-    }
++    applyUniformList(uniformMap,StateSet::UniformList());
+ }
+
+ inline bool State::setActiveTextureUnit( unsigned int unit )
+--- a/include/osg/Uniform
++++ b/include/osg/Uniform
+@@ -909,7 +909,7 @@ class OSG_EXPORT Uniform : public Object
+         inline unsigned int getModifiedCount() const { return _modifiedCount; }
+
+         /** Get the number that the Uniform's name maps to uniquely */
+-        unsigned int getNameID() const;
++        unsigned int getNameID() const { return _nameID; }
+
+         void apply(const GLExtensions* ext, GLint location) const;
+
+--- a/src/osg/Program.cpp
++++ b/src/osg/Program.cpp
+@@ -758,7 +758,8 @@ void Program::PerContextProgram::linkProgram(osg::State& state)
+
+     _uniformInfoMap.clear();
+     _attribInfoMap.clear();
+-    _lastAppliedUniformList.clear();
++    _uniformSlots.clear();
++    _appliedUniforms.clear();
+
+     if (!_loadedBinary)
+     {
+@@ -929,6 +930,13 @@ void Program::PerContextProgram::linkProgram(osg::State& state)
+         delete [] name;
+     }
+
++    if (!_uniformInfoMap.empty()) _uniformSlots.resize(_uniformInfoMap.rbegin()->first+1, -1);
++    for(ActiveUniformMap::const_iterator itr = _uniformInfoMap.begin(); itr != _uniformInfoMap.end(); ++itr)
++    {
++        _uniformSlots[itr->first] = static_cast<int>(_appliedUniforms.size());
++        _appliedUniforms.push_back(AppliedUniform(itr->first, itr->second._location));
++    }
++
+     // print atomic counter
+
+     if (_extensions->isShaderAtomicCountersSupported && !atomicCounterMap.empty())
+--- a/src/osg/Uniform.cpp
++++ b/src/osg/Uniform.cpp
+@@ -2610,10 +2610,6 @@ bool Uniform::getElement( unsigned int index, bool& b0, bool& b1, bool& b2, bool
+     return true;
+ }
+
+-unsigned int Uniform::getNameID() const
+-{
+-    return _nameID;
+-}
+
+ ///////////////////////////////////////////////////////////////////////////

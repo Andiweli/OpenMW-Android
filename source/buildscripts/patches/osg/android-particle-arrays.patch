@@ -1,0 +1,206 @@
+Particles are sorted by a compact list of depths, and their vertices are written
+into arrays of the final size instead of being appended one by one.
+Size, colour and alpha are not interpolated between two equal ends.
+
+--- a/src/osgParticle/Particle.cpp
++++ b/src/osgParticle/Particle.cpp
+@@ -10,6 +10,10 @@
+ namespace
+ {
+
++    // Interpolating between equal ends gives the ends.
++    template<class R>
++    inline bool isConstant(const R& range) { return range.minimum==range.maximum; }
++
+     const float cosPI3 = cosf(osg::PI / 3.0f);
+     const float sinPI3 = sinf(osg::PI / 3.0f);
+     const float hex_texcoord_x1 = 0.5f + 0.5f * cosPI3;
+@@ -87,9 +91,9 @@ bool osgParticle::Particle::update(double dt, bool onlyTimeStamp)
+           _current_color = _cr.get_random();
+        }
+     } else {
+-       _current_size = _si.get()->interpolate(x, _sr);
+-       _current_alpha = _ai.get()->interpolate(x, _ar);
+-       _current_color = _ci.get()->interpolate(x, _cr);
++       _current_size = isConstant(_sr) ? _sr.minimum : _si.get()->interpolate(x, _sr);
++       _current_alpha = isConstant(_ar) ? _ar.minimum : _ai.get()->interpolate(x, _ar);
++       _current_color = isConstant(_cr) ? _cr.minimum : _ci.get()->interpolate(x, _cr);
+     }
+
+     // update position
+--- a/src/osgParticle/ParticleSystem.cpp
++++ b/src/osgParticle/ParticleSystem.cpp
+@@ -1,5 +1,7 @@
+ #include <osgParticle/ParticleSystem>
+
++#include <algorithm>
++#include <utility>
+ #include <vector>
+
+ #include <osg/Drawable>
+@@ -133,9 +135,11 @@ osgParticle::Particle* osgParticle::ParticleSystem::createParticle(const osgPart
+     }
+ }
+
+-bool cmp_particles(const osgParticle::Particle* left, const osgParticle::Particle* right)
++typedef std::pair<double, osgParticle::Particle*> DepthAndParticle;
++
++static bool cmp_particles(const DepthAndParticle& left, const DepthAndParticle& right)
+ {
+-    return *left < *right;
++    return left.first < right.first;
+ }
+
+ void osgParticle::ParticleSystem::update(double dt, osg::NodeVisitor& nv)
+@@ -185,6 +189,8 @@ void osgParticle::ParticleSystem::update(double dt, osg::NodeVisitor& nv)
+             osg::Matrix modelview = *(cv->getModelViewMatrix());
+             double scale = (_sortMode==SORT_FRONT_TO_BACK ? -1.0 : 1.0);
+             double deadDistance = DBL_MAX;
++            std::vector<DepthAndParticle> sorted;
++            sorted.reserve(_particles.size());
+             for (unsigned int i=0; i<_particles.size(); ++i)
+             {
+                 Particle& particle = *_particles[i];
+@@ -192,8 +198,10 @@ void osgParticle::ParticleSystem::update(double dt, osg::NodeVisitor& nv)
+                     particle.setDepth(distance(particle.getPosition(), modelview) * scale);
+                 else
+                     particle.setDepth(deadDistance);
++                sorted.push_back(DepthAndParticle(particle.getDepth(), &particle));
+             }
+-            std::sort<Particle_vector::iterator>(_particles.begin(), _particles.end(), cmp_particles);
++            std::sort(sorted.begin(), sorted.end(), cmp_particles);
++            for (unsigned int i=0; i<_particles.size(); ++i) _particles[i] = sorted[i].second;
+
+             // Repopulate the death stack as it will have been invalidated by the sort.
+             /*
+@@ -284,7 +292,7 @@ void osgParticle::ParticleSystem::drawImplementation(osg::RenderInfo& renderInfo
+             ad.reserve(_particles.capacity()*4);
+         }
+
+-        ad.clear();
++        ad.primitives.clear();
+         ad.dirty();
+
+         osg::Vec3Array& vertices = *ad.vertices;
+@@ -292,6 +300,27 @@ void osgParticle::ParticleSystem::drawImplementation(osg::RenderInfo& renderInfo
+         osg::Vec2Array& texcoords = *ad.texcoords2;
+         ArrayData::Primitives& primitives = ad.primitives;
+
++#if defined(OSG_GL1_AVAILABLE) || defined(OSG_GL2_AVAILABLE) || defined(OSG_GLES1_AVAILABLE)
++        const size_t verticesPerParticle = 4;
++#else
++        const size_t verticesPerParticle = 6;
++#endif
++        size_t maxVertices = 0;
++        for(unsigned int i=0; i<_particles.size(); i+=_detail)
++        {
++            if (_particles[i]->isAlive()) maxVertices += verticesPerParticle;
++        }
++        if (vertices.size() < maxVertices)
++        {
++            vertices.resize(maxVertices);
++            colors.resize(maxVertices);
++            texcoords.resize(maxVertices);
++        }
++        osg::Vec3* const vertexData = maxVertices ? &vertices.front() : 0;
++        osg::Vec4* const colorData = maxVertices ? &colors.front() : 0;
++        osg::Vec2* const texcoordData = maxVertices ? &texcoords.front() : 0;
++        size_t numVertices = 0, numColors = 0, numTexcoords = 0;
++
+         float scale = sqrtf(static_cast<float>(_detail));
+
+         osg::Vec3 xAxis = _align_X_axis;
+@@ -384,9 +413,9 @@ void osgParticle::ParticleSystem::drawImplementation(osg::RenderInfo& renderInfo
+                 {
+                     case osgParticle::Particle::POINT:
+                     {
+-                        vertices.push_back(currentParticle->getPosition());
+-                        colors.push_back(color);
+-                        texcoords.push_back(osg::Vec2(0.5f,0.5f));
++                        vertexData[numVertices++] = currentParticle->getPosition();
++                        colorData[numColors++] = color;
++                        texcoordData[numTexcoords++] = osg::Vec2(0.5f,0.5f);
+
+                         if (!primitives.empty() && primitives.back().first==GL_POINTS)
+                         {
+@@ -414,35 +443,35 @@ void osgParticle::ParticleSystem::drawImplementation(osg::RenderInfo& renderInfo
+                         const osg::Vec2 t3(s_coord, t_coord+t_tile);
+
+                          // First 3 points (and texcoords) of quad or triangle
+-                        vertices.push_back(c0);
+-                        vertices.push_back(c1);
+-                        vertices.push_back(c2);
+-                        texcoords.push_back(t0);
+-                        texcoords.push_back(t1);
+-                        texcoords.push_back(t2);
++                        vertexData[numVertices++] = c0;
++                        vertexData[numVertices++] = c1;
++                        vertexData[numVertices++] = c2;
++                        texcoordData[numTexcoords++] = t0;
++                        texcoordData[numTexcoords++] = t1;
++                        texcoordData[numTexcoords++] = t2;
+
+ #if defined(OSG_GL1_AVAILABLE) || defined(OSG_GL2_AVAILABLE) || defined(OSG_GLES1_AVAILABLE)
+                         const unsigned int count = 4;
+                         const GLenum mode = GL_QUADS;
+
+                         // Last point (and texcoord) of quad
+-                        vertices.push_back(c3);
+-                        texcoords.push_back(t3);
++                        vertexData[numVertices++] = c3;
++                        texcoordData[numTexcoords++] = t3;
+ #else
+                         // No GL_QUADS mode on OpenGL 3 and upper / GLES2 and upper
+                         const unsigned int count = 6;
+                         const GLenum mode = GL_TRIANGLES;
+
+                         // Second triangle
+-                        vertices.push_back(c2);
+-                        vertices.push_back(c3);
+-                        vertices.push_back(c0);
+-                        texcoords.push_back(t2);
+-                        texcoords.push_back(t3);
+-                        texcoords.push_back(t0);
++                        vertexData[numVertices++] = c2;
++                        vertexData[numVertices++] = c3;
++                        vertexData[numVertices++] = c0;
++                        texcoordData[numTexcoords++] = t2;
++                        texcoordData[numTexcoords++] = t3;
++                        texcoordData[numTexcoords++] = t0;
+ #endif
+                         for (unsigned int j = 0; j < count; ++j)
+-                            colors.push_back(color);
++                            colorData[numColors++] = color;
+
+                         if (!primitives.empty() && primitives.back().first == mode)
+                         {
+@@ -465,13 +494,13 @@ void osgParticle::ParticleSystem::drawImplementation(osg::RenderInfo& renderInfo
+                         {
+                             osg::Vec3 v = velocity * currentSize * scale / vl;
+
+-                            vertices.push_back(currentParticle->getPosition());
+-                            colors.push_back(color);
+-                            texcoords.push_back(osg::Vec2(0.0f,0.0f));
++                            vertexData[numVertices++] = currentParticle->getPosition();
++                            colorData[numColors++] = color;
++                            texcoordData[numTexcoords++] = osg::Vec2(0.0f,0.0f);
+
+-                            vertices.push_back(currentParticle->getPosition()+v);
+-                            colors.push_back(color);
+-                            texcoords.push_back(osg::Vec2(1.0f,1.0f));
++                            vertexData[numVertices++] = currentParticle->getPosition()+v;
++                            colorData[numColors++] = color;
++                            texcoordData[numTexcoords++] = osg::Vec2(1.0f,1.0f);
+
+                             if (!primitives.empty() && primitives.back().first==GL_LINES)
+                             {
+@@ -491,6 +520,9 @@ void osgParticle::ParticleSystem::drawImplementation(osg::RenderInfo& renderInfo
+             }
+         }
+
++        vertices.resize(numVertices);
++        colors.resize(numColors);
++        texcoords.resize(numTexcoords);
+     }
+
+     // set up depth mask for first rendering pass

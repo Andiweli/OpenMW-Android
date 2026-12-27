@@ -15,7 +15,7 @@ grep -Eq 'set\(OPENMW_VERSION_MINOR[[:space:]]+52\)' "$SRC/CMakeLists.txt" || {
     echo "ERROR: $SRC is not OpenMW 0.52" >&2; exit 1; }
 
 # Marker of the last patch in the list below.
-if grep -q OPENMW_ANDROID_052_GENDERED_RANKS "$SRC/apps/openmw/mwgui/statswindow.cpp"; then
+if grep -q OPENMW_ANDROID_052_WATER_PREFETCH "$SRC/apps/openmw/mwrender/waterawaretransparentbin.cpp"; then
     echo "OpenMW 0.52 Android patch chain: already applied"; exit 0
 fi
 export PYTHONDONTWRITEBYTECODE=1
@@ -52,6 +52,10 @@ PATCHERS=(
     apply-android-shader-skip-lookups   # no texture reads for unused results
     apply-android-controller-menus      # held D-pad repeats, cursor choice stays (issue #31)
     apply-android-gendered-ranks        # {male|female} in faction rank names (issue #30)
+    apply-android-uniform-stacks        # these four belong to patches/osg: uniforms by number
+    apply-android-shadow-positions      # opaque shadow casters send positions only
+    apply-android-shadow-leaves         # state graph table
+    apply-android-water-prefetch        # prefetch in the transparent bin
 )
 for NAME in "${PATCHERS[@]}"; do
     python3 "$DIR/$NAME.py" "$SRC" > "$LOG" 2>&1 || {

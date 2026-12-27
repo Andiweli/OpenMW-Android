@@ -1,0 +1,302 @@
+Frustum planes that contain a transform node are left out for its children, as OSG
+already does for groups, and the inverse of the modelview matrix (eye point, view
+point) is computed only when it is read.
+Empty lists of occluders and state frustums are no longer copied for every transform.
+
+--- a/include/osg/CullStack
++++ b/include/osg/CullStack
+@@ -39,7 +39,9 @@ class OSG_EXPORT CullStack : public osg::CullSettings
+
+         void reset();
+
+-        void pushCullingSet();
++        /** @param inheritMask leave out the planes that contain the node tested last. Requires that the new modelview
++          * matrix is that of its children.*/
++        void pushCullingSet(bool inheritMask=false);
+         void popCullingSet();
+
+         void setOccluderList(const ShadowVolumeOccluderList& svol) { _occluderList = svol; }
+@@ -52,7 +54,7 @@ class OSG_EXPORT CullStack : public osg::CullSettings
+         void pushProjectionMatrix(osg::RefMatrix* matrix);
+         void popProjectionMatrix();
+
+-        void pushModelViewMatrix(osg::RefMatrix* matrix, Transform::ReferenceFrame referenceFrame);
++        void pushModelViewMatrix(osg::RefMatrix* matrix, Transform::ReferenceFrame referenceFrame, bool inheritMask=false);
+         void popModelViewMatrix();
+
+         inline float getFrustumVolume() { if (_frustumVolume<0.0f) computeFrustumVolume(); return _frustumVolume; }
+@@ -160,9 +162,9 @@ class OSG_EXPORT CullStack : public osg::CullSettings
+         inline void pushReferenceViewPoint(const osg::Vec3& viewPoint) { _referenceViewPoints.push_back(viewPoint); }
+         inline void popReferenceViewPoint() { _referenceViewPoints.pop_back(); }
+
+-        inline const osg::Vec3& getEyeLocal() const { return _eyePointStack.back(); }
++        inline const osg::Vec3& getEyeLocal() const { return getLocalPoints()._eye; }
+
+-        inline const osg::Vec3& getViewPointLocal() const { return _viewPointStack.back(); }
++        inline const osg::Vec3& getViewPointLocal() const { return getLocalPoints()._viewPoint; }
+
+         inline const osg::Vec3 getUpLocal() const
+         {
+@@ -203,8 +205,29 @@ class OSG_EXPORT CullStack : public osg::CullSettings
+
+         typedef fast_back_stack<Vec3>                               EyePointStack;
+         EyePointStack                                               _referenceViewPoints;
+-        EyePointStack                                               _eyePointStack;
+-        EyePointStack                                               _viewPointStack;
++
++        /** Eye and view point in the current local coordinates. They need the inverse of the modelview matrix, which is
++          * only computed on demand.*/
++        struct LocalPoints
++        {
++            LocalPoints() : _valid(true) {}
++            explicit LocalPoints(const Vec3& referenceViewPoint) : _viewPoint(referenceViewPoint), _valid(false) {}
++            LocalPoints(const Vec3& eye, const Vec3& viewPoint) : _eye(eye), _viewPoint(viewPoint), _valid(true) {}
++
++            Vec3 _eye;
++            Vec3 _viewPoint;
++            bool _valid;
++        };
++
++        inline const LocalPoints& getLocalPoints() const
++        {
++            if (!_localPointsStack.back()._valid) computeLocalPoints();
++            return _localPointsStack.back();
++        }
++
++        void computeLocalPoints() const;
++
++        mutable fast_back_stack<LocalPoints>                        _localPointsStack;
+
+         CullingStack                                                _clipspaceCullingStack;
+         CullingStack                                                _projectionCullingStack;
+--- a/include/osg/CullingSet
++++ b/include/osg/CullingSet
+@@ -43,7 +43,9 @@ class OSG_EXPORT CullingSet : public Referenced
+             _stateFrustumList(cs._stateFrustumList),
+             _occluderList(cs._occluderList),
+             _pixelSizeVector(cs._pixelSizeVector),
+-            _smallFeatureCullingPixelSize(cs._smallFeatureCullingPixelSize)
++            _smallFeatureCullingPixelSize(cs._smallFeatureCullingPixelSize),
++            _projectionMask(cs._projectionMask),
++            _numProjectionPlanes(cs._numProjectionPlanes)
+         {
+         }
+
+@@ -53,7 +55,9 @@ class OSG_EXPORT CullingSet : public Referenced
+             _stateFrustumList(cs._stateFrustumList),
+             _occluderList(cs._occluderList),
+             _pixelSizeVector(pixelSizeVector),
+-            _smallFeatureCullingPixelSize(cs._smallFeatureCullingPixelSize)
++            _smallFeatureCullingPixelSize(cs._smallFeatureCullingPixelSize),
++            _projectionMask(cs._frustum.getCurrentMask()),
++            _numProjectionPlanes(cs._frustum.getPlaneList().size())
+         {
+             _frustum.transformProvidingInverse(matrix);
+             for(OccluderList::iterator itr=_occluderList.begin();
+@@ -74,6 +78,8 @@ class OSG_EXPORT CullingSet : public Referenced
+             _occluderList = cs._occluderList;
+             _pixelSizeVector = cs._pixelSizeVector;
+             _smallFeatureCullingPixelSize = cs._smallFeatureCullingPixelSize;
++            _projectionMask = cs._projectionMask;
++            _numProjectionPlanes = cs._numProjectionPlanes;
+
+             return *this;
+         }
+@@ -87,20 +93,31 @@ class OSG_EXPORT CullingSet : public Referenced
+             _occluderList = cs._occluderList;
+             _pixelSizeVector = cs._pixelSizeVector;
+             _smallFeatureCullingPixelSize = cs._smallFeatureCullingPixelSize;
++            _projectionMask = cs._frustum.getCurrentMask();
++            _numProjectionPlanes = cs._frustum.getPlaneList().size();
+         }
+
+-        inline void set(const CullingSet& cs,const Matrix& matrix, const Vec4& pixelSizeVector)
++        /** @param parent the culling set of the parent if cs is unchanged since it was set and matrix is relative to it.*/
++        inline void set(const CullingSet& cs,const Matrix& matrix, const Vec4& pixelSizeVector, const CullingSet* parent=0)
+         {
+             _mask = cs._mask;
+-            _stateFrustumList = cs._stateFrustumList;
+-            _occluderList = cs._occluderList;
++            if (!cs._stateFrustumList.empty() || !_stateFrustumList.empty()) _stateFrustumList = cs._stateFrustumList;
++            if (!cs._occluderList.empty() || !_occluderList.empty()) _occluderList = cs._occluderList;
+             _pixelSizeVector = pixelSizeVector;
+             _smallFeatureCullingPixelSize = cs._smallFeatureCullingPixelSize;
+
+             //_frustum = cs._frustum;
+             //_frustum.transformProvidingInverse(matrix);
+
+-            _frustum.setAndTransformProvidingInverse(cs._frustum,matrix);
++            _projectionMask = cs._frustum.getCurrentMask();
++            _numProjectionPlanes = cs._frustum.getPlaneList().size();
++
++            // The planes that contain the bound of the parent also contain the bounds of its children.
++            Polytope::ClippingMask mask = _projectionMask;
++            if (parent && parent->_projectionMask==_projectionMask && parent->_numProjectionPlanes==_numProjectionPlanes)
++                mask &= parent->_frustum.getCurrentMask();
++
++            _frustum.setAndTransformProvidingInverse(cs._frustum,matrix,mask);
+
+             for(StateFrustumList::iterator sitr=_stateFrustumList.begin();
+                 sitr!=_stateFrustumList.end();
+@@ -350,6 +367,9 @@ class OSG_EXPORT CullingSet : public Referenced
+         Vec4                _pixelSizeVector;
+         float               _smallFeatureCullingPixelSize;
+
++        Polytope::ClippingMask _projectionMask;
++        unsigned int        _numProjectionPlanes;
++
+ };
+
+ }    // end of namespace
+--- a/include/osg/Polytope
++++ b/include/osg/Polytope
+@@ -129,6 +129,25 @@ class OSG_EXPORT Polytope
+             _maskStack.back() = _resultMask;
+         }
+
++        /** Same, but only the planes in mask are active. The others keep their place in the list, untransformed.*/
++        inline void setAndTransformProvidingInverse(const Polytope& pt, const osg::Matrix& matrix, ClippingMask mask)
++        {
++            if (!pt._referenceVertexList.empty() || !_referenceVertexList.empty()) _referenceVertexList = pt._referenceVertexList;
++            _planeList.resize(pt._planeList.size());
++            ClippingMask selector_mask = 0x1;
++            for(unsigned int i=0; i<_planeList.size(); ++i)
++            {
++                if (mask&selector_mask)
++                {
++                    _planeList[i] = pt._planeList[i];
++                    _planeList[i].transformProvidingInverse(matrix);
++                }
++                selector_mask <<= 1;
++            }
++            _resultMask = mask;
++            _maskStack.back() = mask;
++        }
++
+         inline void set(const PlaneList& pl) { _planeList = pl; setupMask(); }
+
+
+--- a/src/osg/CullStack.cpp
++++ b/src/osg/CullStack.cpp
+@@ -66,8 +66,7 @@ void CullStack::reset()
+     _referenceViewPoints.clear();
+     _referenceViewPoints.push_back(osg::Vec3(0.0f,0.0f,0.0f));
+
+-    _eyePointStack.clear();
+-    _viewPointStack.clear();
++    _localPointsStack.clear();
+
+
+     _clipspaceCullingStack.clear();
+@@ -89,7 +88,7 @@ void CullStack::reset()
+ }
+
+
+-void CullStack::pushCullingSet()
++void CullStack::pushCullingSet(bool inheritMask)
+ {
+     _MVPW_Stack.push_back(0L);
+
+@@ -114,7 +113,8 @@ void CullStack::pushCullingSet()
+             _modelviewCullingStack.push_back(CullingSet());
+         }
+
+-        _modelviewCullingStack[_index_modelviewCullingStack++].set(_projectionCullingStack.back(),*_modelviewStack.back(),pixelSizeVector);
++        const CullingSet* parent = inheritMask ? &_modelviewCullingStack[_index_modelviewCullingStack-1] : 0;
++        _modelviewCullingStack[_index_modelviewCullingStack++].set(_projectionCullingStack.back(),*_modelviewStack.back(),pixelSizeVector,parent);
+
+     }
+
+@@ -205,34 +205,42 @@ void CullStack::popProjectionMatrix()
+     popCullingSet();
+ }
+
+-void CullStack::pushModelViewMatrix(RefMatrix* matrix, Transform::ReferenceFrame referenceFrame)
++void CullStack::computeLocalPoints() const
++{
++    LocalPoints& points = _localPointsStack.back();
++    if (_modelviewStack.empty()) return;
++
++    osg::Matrix inv;
++    inv.invert(*_modelviewStack.back());
++    points._eye = inv.getTrans();
++    points._viewPoint = points._viewPoint * inv;
++    points._valid = true;
++}
++
++void CullStack::pushModelViewMatrix(RefMatrix* matrix, Transform::ReferenceFrame referenceFrame, bool inheritMask)
+ {
+     osg::RefMatrix* originalModelView = _modelviewStack.empty() ? 0 : _modelviewStack.back().get();
+
+     _modelviewStack.push_back(matrix);
+
+-    pushCullingSet();
++    pushCullingSet(inheritMask);
+
+     osg::Matrix inv;
+-    inv.invert(*matrix);
++    if (referenceFrame!=Transform::RELATIVE_RF) inv.invert(*matrix);
+
+
+     switch(referenceFrame)
+     {
+         case(Transform::RELATIVE_RF):
+-            _eyePointStack.push_back(inv.getTrans());
++            _localPointsStack.push_back(LocalPoints(getReferenceViewPoint()));
+             _referenceViewPoints.push_back(getReferenceViewPoint());
+-            _viewPointStack.push_back(getReferenceViewPoint() * inv);
+             break;
+         case(Transform::ABSOLUTE_RF):
+-            _eyePointStack.push_back(inv.getTrans());
++            _localPointsStack.push_back(LocalPoints(inv.getTrans(), inv.getTrans()));
+             _referenceViewPoints.push_back(osg::Vec3(0.0,0.0,0.0));
+-            _viewPointStack.push_back(_eyePointStack.back());
+             break;
+         case(Transform::ABSOLUTE_RF_INHERIT_VIEWPOINT):
+         {
+-            _eyePointStack.push_back(inv.getTrans());
+-
+             osg::Vec3 referenceViewPoint = getReferenceViewPoint();
+             if (originalModelView)
+             {
+@@ -243,7 +251,7 @@ void CullStack::pushModelViewMatrix(RefMatrix* matrix, Transform::ReferenceFrame
+             }
+
+             _referenceViewPoints.push_back(referenceViewPoint);
+-            _viewPointStack.push_back(getReferenceViewPoint() * inv);
++            _localPointsStack.push_back(LocalPoints(inv.getTrans(), getReferenceViewPoint() * inv));
+             break;
+         }
+     }
+@@ -263,9 +271,8 @@ void CullStack::popModelViewMatrix()
+ {
+     _modelviewStack.pop_back();
+
+-    _eyePointStack.pop_back();
+     _referenceViewPoints.pop_back();
+-    _viewPointStack.pop_back();
++    _localPointsStack.pop_back();
+
+     popCullingSet();
+
+--- a/src/osg/CullingSet.cpp
++++ b/src/osg/CullingSet.cpp
+@@ -19,6 +19,8 @@ CullingSet::CullingSet()
+     _mask = ENABLE_ALL_CULLING;
+     _pixelSizeVector.set(0,0,0,1);
+     _smallFeatureCullingPixelSize=2.0f;
++    _projectionMask = 0;
++    _numProjectionPlanes = 0;
+ }
+
+ CullingSet::~CullingSet()
+--- a/src/osgUtil/CullVisitor.cpp
++++ b/src/osgUtil/CullVisitor.cpp
+@@ -1167,7 +1167,7 @@ void CullVisitor::apply(Transform& node)
+
+     RefMatrix* matrix = createOrReuseMatrix(*getModelViewMatrix());
+     node.computeLocalToWorldMatrix(*matrix,this);
+-    pushModelViewMatrix(matrix, node.getReferenceFrame());
++    pushModelViewMatrix(matrix, node.getReferenceFrame(), node.getReferenceFrame()==Transform::RELATIVE_RF);
+
+     handle_cull_callbacks_and_traverse(node);

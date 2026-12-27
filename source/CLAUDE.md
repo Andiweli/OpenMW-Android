@@ -129,6 +129,15 @@ untouched).
   constructor. In the constructor it held the linker lock and now and then
   waited for ever for a driver thread: black screen at the start.
 
+OpenSceneGraph and MyGUI (static, linked into libopenmw.so) patches are
+`buildscripts/patches/osg/*.patch` and `buildscripts/patches/mygui/*.py`; the
+lists in `buildscripts/CMakeLists.txt` define their order. After a change run
+`wsl bash tools/build-libs-052.sh` (rebuilds only these two libraries), then
+`tools\build-openmw-052.ps1`, because the engine compiles their headers. The
+prefix holds a fingerprint of the patches it was built with
+(`share/openmw-android/`), and the engine build stops with a message if it does
+not match.
+
 Changes from 0.51 to 0.52: Patch 51 and `0002-static-osg-link.patch` are gone
 (0.52 fixes the sun ray view itself), as are the old fog and wet-world water
 patches (0.52 has its own `uniform Fog fog` and refracts from a copy of the
@@ -176,6 +185,19 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   `tools/GENDERED-RANKS.md`, host test `tools/tests/run-gender-markers-tests.py`:
   `{male|female}` in faction rank names. Our own extension, other OpenMW
   versions show the marker as text.
+- Library patches (less CPU time, same picture). Draw state:
+  `osg/android-uniforms-by-id`, `android-skip-unchanged-state`,
+  `android-state-graph-path`. Cull: `android-cull-inherit-planes`,
+  `android-affine-bounds`, `android-matrix-neon`, `android-node-path-matrix`,
+  `android-state-graph-table`. Vertex data: `android-particle-arrays`,
+  `android-shadow-positions`, `android-buffer-flush`. CPU cache:
+  `android-prefetch` (`OPENMW_ANDROID_PREFETCH=0` turns it off). MyGUI:
+  `mygui/apply-skip-empty-layers.py`. Each patch file starts with what it does and
+  needs. The engine side is in `apply-android-uniform-stacks.py`,
+  `-shadow-positions.py`, `-shadow-leaves.py` and `-water-prefetch.py`. Rules for
+  new engine code: never remove entries from `osg::State`'s uniform map; call
+  `registerLeaves()` when filling `StateGraph::_leaves` directly; a culling set
+  below a transform holds valid planes only where its mask is set.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private

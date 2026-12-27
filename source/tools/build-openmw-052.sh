@@ -5,6 +5,7 @@
 #    buildscripts/build stays untouched
 #  - first run: copies the finished third-party libraries (buildscripts/prefix/arm64)
 #    and the NDK (buildscripts/toolchain/ndk) and unpacks the OpenMW 0.52.0 source
+#  - stops if OSG or MyGUI were built without the current patches (tools/build-libs-052.sh)
 #  - applies buildscripts/patches/openmw052/apply-all.sh to a fresh source copy and
 #    rebuilds only what changed
 #  - installs the stripped libopenmw.so (app/src/main/jniLibs), the engine resources
@@ -42,6 +43,7 @@ if [[ ! -f "$P/lib/libosg.a" ]]; then
     grep -rlI "$OLD_PREFIX" "$P/lib" "$P/lib64" --include=*.pc --include=*.cmake --include=*.la 2>/dev/null |
         xargs -r sed -i "s#$OLD_PREFIX#$P#g"
 fi
+bash "$BS/patches/library-patches.sh" check "$P" || exit 71
 for DEP in recastnavigation sqlite3 yaml-cpp; do
     [[ -d "$W/fetched/$DEP" ]] || { mkdir -p "$W/fetched"
         cp -r "$BS/build/arm64/openmw-prefix/src/openmw-build/extern/fetched/$DEP" "$W/fetched/"; }
