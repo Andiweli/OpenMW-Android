@@ -131,6 +131,22 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   `GL_DEPTH24_STENCIL8` (0.52 asks for a float depth target, "FBO status=
   0x8cd6"), no `glEnablei` in terrain passes (it logged a warning for every
   draw call, 130,000 in 40 s).
+- Patch `apply-android-terrain-single-pass.py`: near terrain chunks were drawn
+  once per texture layer, each time with shadow, lighting and fog. Up to four
+  layers without normal, parallax or specular map are now drawn at once, lit
+  one time (define `terrainMulti` in `terrain.frag`). Needs 8 free texture
+  units (`getAvailableTextureUnits`), otherwise one draw per layer as before.
+  `OPENMW_ANDROID_TERRAIN_LAYERS=0` in the environment line switches it off for
+  comparison. Library and `terrain.frag` must come from the same build.
+- Patch `apply-android-shadow-filter-steps.py` (shader only): the receiver
+  slope in `shadows_fragment.glsl` is solved only for pixels inside the shadow
+  map, and the taps step the receiver depth instead of rebuilding it. Same taps,
+  weights and bias. Edits the released receiver after Patch 57, so a new version
+  of `openmw052/shaders/shadows_fragment.glsl` may need new anchors here.
+- Patch `apply-android-shader-skip-lookups.py` (shaders only): no shadow map
+  lookup where the sun adds no light (vertex lighting) or the water has no
+  glint, 2-3 instead of 11 depth reads on deep water, two wave texture reads
+  only while it rains. The picture stays the same.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private
