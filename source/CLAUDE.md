@@ -176,6 +176,21 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   `tools/GENDERED-RANKS.md`, host test `tools/tests/run-gender-markers-tests.py`:
   `{male|female}` in faction rank names. Our own extension, other OpenMW
   versions show the marker as text.
+- Three patches against hitches while walking; each has an off switch for the
+  environment line:
+  - `apply-android-actor-preload.py`: the cell preloader also loads the
+    equipment of NPCs and, above 6 GB of memory, all candidates of levelled
+    creature lists, each model once. `OPENMW_ANDROID_PRELOAD_ACTORS=0`.
+  - `apply-android-paging-cell-objects.py`: activators, doors and containers no
+    longer go into active-grid chunks. Each was taken out again while its cell
+    loaded, and the chunk was built twice. `OPENMW_ANDROID_PAGING_LEAVE_OUT=0`.
+  - `apply-android-chunk-worker.py`: a camera that moved keeps its chunks until
+    the work queue has built the new ones (`QuadTreeWorld::BackgroundUpdate`).
+    `ObjectPaging` builds a chunk again if its references changed meanwhile.
+    Every change of the references and the removal of the cached chunks happen
+    under `mRefTrackerMutex`; a finished chunk must always reach the cache, or
+    its objects are drawn twice after a cell change.
+    `OPENMW_ANDROID_CHUNK_WORKER=0`.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private
