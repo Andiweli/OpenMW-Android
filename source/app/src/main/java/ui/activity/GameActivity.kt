@@ -145,6 +145,8 @@ class GameActivity : SDLActivity() {
 
         Os.setenv("OSG_VERTEX_BUFFER_HINT", "VBO", true)
         Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
+        // Folder for converted shaders (gl4es patch apply-shader-cache.py). Android empties it on every app update.
+        Os.setenv("LIBGL_SHADERCACHE", codeCacheDir.path, true)
         // What "Always use best attack" compares (engine patch apply-android-best-attack.py).
         Os.setenv("OPENMW_BEST_ATTACK", prefs!!.getString("gs_best_attack_mode", "average") ?: "average", true)
         // Issue #22: plugins read as UTF-8 (apply-android-utf8-content.py) and subtitles

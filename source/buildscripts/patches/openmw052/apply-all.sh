@@ -47,6 +47,11 @@ PATCHERS=(
     apply-android-shadow-receiver       # Patch 57: released shadow filter
     apply-android-opaque-depth          # Patch 58: water depth on GLES2
     apply-android-gles2-state           # Patch 59: reflection depth format, terrain blending
+    apply-android-terrain-single-pass   # terrain texture layers in one draw
+    apply-android-shadow-filter-steps   # shadow filter without repeated work
+    apply-android-shader-skip-lookups   # no texture reads for unused results
+    apply-android-controller-menus      # held D-pad repeats, cursor choice stays (issue #31)
+    apply-android-gendered-ranks        # {male|female} in faction rank names (issue #30)
     apply-android-single-opaque-copy    # one copy of the opaque scene for the water
     apply-android-direct-scene          # scene straight into the window
 )

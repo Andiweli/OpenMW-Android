@@ -39,7 +39,7 @@ owner keeps it locally as `E:\Development\Android\OpenMW\OpenMW-Android`.
 
 `app/build.gradle`: `openMwVersionCode` / `openMwAndroidVersionName`
 (lines ~11–12) **and** the identity check (lines ~149–151) must match, e.g.
-`5201` / `0.52.0-1`. Bump the version when a released version gets new
+`5202` / `0.52.0-2`. Bump the version when a released version gets new
 changes.
 
 ## Build gate (`verifyOpenMwPayload` in app/build.gradle)
@@ -109,8 +109,25 @@ failed" or as warnings repeated thousands of times.
 
 gl4es (libGL.so) patches are separate: `buildscripts/patches/gl4es/*.py` in the
 `PATCH_COMMAND` of the gl4es ExternalProject in `buildscripts/CMakeLists.txt`
-(`apply-powervr-packed-depth-stencil.py`, `apply-linear-preproc.py`). Rebuild
-them with `tools/build-gl4es-0523.sh` (direct ndk-build, OpenMW untouched).
+(`apply-powervr-packed-depth-stencil.py`, `apply-linear-preproc.py` and the three
+below). Rebuild them with `tools/build-gl4es-0523.sh` (direct ndk-build, OpenMW
+untouched).
+- `apply-dxt-pass.py`: DXT1/3/5 textures go to the driver compressed, with the
+  mipmaps of the file, instead of being decoded to RGBA8 (4-8 times the memory).
+  Only if the game's own GL context reports ES 3 and
+  `GL_EXT_texture_compression_s3tc`; other GPUs, sRGB, sizes that are not a
+  multiple of 4 and texture shrinking keep the decoder. logcat `LIBGL`: "DXT
+  textures are passed to the driver" or "decoded". `LIBGL_DXTPASS=0` in the
+  environment line switches it off for comparison.
+- `apply-shader-cache.py` (+ `shadercache.c`): converted shaders are kept in
+  `gl4es.shadercache` in the app's code cache folder (`LIBGL_SHADERCACHE`, set in
+  `GameActivity`), which Android empties on every app update. The key holds the
+  source, all gl4es settings and GPU features; another build of libGL.so starts
+  the file anew. At most 16 MB. logcat `LIBGL`: "shader cache: N shaders".
+  `LIBGL_SHADERCACHE=0` in the environment line switches it off.
+- `apply-late-init.py`: gl4es starts the driver in `JNI_OnLoad` instead of a library
+  constructor. In the constructor it held the linker lock and now and then
+  waited for ever for a driver thread: black screen at the start.
 
 Changes from 0.51 to 0.52: Patch 51 and `0002-static-osg-link.patch` are gone
 (0.52 fixes the sun ray view itself), as are the old fog and wet-world water
@@ -131,6 +148,34 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   `GL_DEPTH24_STENCIL8` (0.52 asks for a float depth target, "FBO status=
   0x8cd6"), no `glEnablei` in terrain passes (it logged a warning for every
   draw call, 130,000 in 40 s).
+- Patch `apply-android-terrain-single-pass.py`: near terrain chunks were drawn
+  once per texture layer, each time with shadow, lighting and fog. Up to four
+  layers without normal, parallax or specular map are now drawn at once, lit
+  one time (define `terrainMulti` in `terrain.frag`). Needs 8 free texture
+  units (`getAvailableTextureUnits`), otherwise one draw per layer as before.
+  `OPENMW_ANDROID_TERRAIN_LAYERS=0` in the environment line switches it off for
+  comparison. Library and `terrain.frag` must come from the same build.
+- Patch `apply-android-shadow-filter-steps.py` (shader only): the receiver
+  slope in `shadows_fragment.glsl` is solved only for pixels inside the shadow
+  map, and the taps step the receiver depth instead of rebuilding it. Same taps,
+  weights and bias. Edits the released receiver after Patch 57, so a new version
+  of `openmw052/shaders/shadows_fragment.glsl` may need new anchors here.
+- Patch `apply-android-shader-skip-lookups.py` (shaders only): no shadow map
+  lookup where the sun adds no light (vertex lighting) or the water has no
+  glint, 2-3 instead of 11 depth reads on deep water, two wave texture reads
+  only while it rains. The picture stays the same.
+- Patch `apply-android-controller-menus.py` (0.52.0-2, issue #31), host test
+  `tools/tests/run-controller-menu-tests.py`: a held D-pad button repeats in the
+  menus (0.4 s, then every 0.08 s) by sending the whole button event again
+  through `gamepadToGuiControl`, so it works with and without "controller
+  menus"; no extra Lua event. The left stick click (gamepad cursor on/off) is a
+  separate choice (`CursorChoice`) that touch does not reset: per window with
+  "controller menus", for all menus without. Every other caller of
+  `setGamepadGuiCursorEnabled` (Lua, window change) drops the choice.
+- Patch `apply-android-gendered-ranks.py` (0.52.0-2, issue #30), docs
+  `tools/GENDERED-RANKS.md`, host test `tools/tests/run-gender-markers-tests.py`:
+  `{male|female}` in faction rank names. Our own extension, other OpenMW
+  versions show the marker as text.
 - Patch `apply-android-single-opaque-copy.py`: the copy of Patch 58 is made once,
   right before the water. Before, objects on the far side of the water caused a
   second one. Soft particles and distortion still get theirs earlier.
@@ -247,6 +292,33 @@ stick / free / fixed), `RightLook.kt` (right stick or swipe area). Layout editor
 purpose – the owner wants it that way.
 
 ## Performance notes (Retroid Pocket Flip 2 / Adreno 650)
+
+0.52.0-2 against 0.52.0-1 (27.12.2026, same setup as below, average of two runs):
+
+| View (fps) | -1 1080p | -2 1080p | -1 50 % | -2 50 % |
+|---|---|---|---|---|
+| Seyda Neen water | 35.8 | 44.8 | 46.0 | 49.2 |
+| Balmora day | 43.7 | 55.4 | 53.1 | 57.9 |
+| Seyda Neen sunset | 36.5 | 46.0 | 49.2 | 51.0 |
+| Vivec | 41.6 | 45.1 | 44.5 | 46.1 |
+| Underwater | 35.0 | 44.0 | 52.8 | 58.3 |
+| Balmora night | 45.7 | 50.4 | 49.5 | 53.0 |
+| Seyda Neen rain | 25.6 | 35.7 | 37.0 | 39.3 |
+| Balmora temple | 60 | 60 | 60 | 60 |
+
+- Graphics memory of the process (`/sys/class/kgsl/kgsl/proc/<pid>/kernel`,
+  readable without root) 643-813 -> 544-592 MB at 1080p, 518-691 -> 415-552 MB
+  at 50 % (DXT textures stay compressed).
+- Starts until the save runs: 41 of 41 worked, 12.3 s as before. The shader cache
+  does not shorten the start with a save measurably here.
+- `cellbench` (960x540): 59.8 fps and 15 hitches over 50 ms as in -1, longest
+  191 -> 114 ms (one run each).
+- Slowest 5 % of the frames under water at 1080p: 36 ms instead of 30-33 ms in both
+  runs, although the average is better. The GPU is no longer fully busy there
+  (86 instead of 98 %), so short CPU peaks may show; not examined.
+- Menu tests with real input: `sendevent` on the controller and touch panel event
+  devices works from the adb shell. The first stick value after a start is
+  taken as the rest position, so send a small one first.
 
 0.52.0-1 against 0.51.0-24 (24.12.2026, same save, mods and settings, shadows
 "high", OMWFX on, 60 fps cap; `tools/stutter-bench/`):
