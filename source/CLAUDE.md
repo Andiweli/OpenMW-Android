@@ -131,6 +131,22 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   `GL_DEPTH24_STENCIL8` (0.52 asks for a float depth target, "FBO status=
   0x8cd6"), no `glEnablei` in terrain passes (it logged a warning for every
   draw call, 130,000 in 40 s).
+- Patch `apply-android-single-opaque-copy.py`: the copy of Patch 58 is made once,
+  right before the water. Before, objects on the far side of the water caused a
+  second one. Soft particles and distortion still get theirs earlier.
+- Patch `apply-android-direct-scene.py`: without post-processing the scene is
+  drawn straight into the window. With shader water in view it starts in the
+  scene texture, and one triangle moves colour and depth into the window right
+  before the water. gl4es cannot write `gl_FragDepth`, so
+  `androidbackbuffercopy.cpp` calls the GLES 3 driver and restores its state.
+  Post-processing, launcher gamma, antialiasing, soft particles, size changes,
+  loading screens and windows without 8 bit colour, 24 bit depth and 8 bit
+  stencil use the scene texture as before. `openmw.log`: "Scene in the back
+  buffer: on" or "off". Draw callbacks must ask `isOnBackBuffer()`, not
+  `isEnabled()`: the previous frame is still drawn while a setting changes.
+  Only tested on Adreno, so other GPUs keep the old way unless
+  `OPENMW_ANDROID_DIRECT_SCENE=1` is in the environment line; `=0` switches it
+  off everywhere.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private

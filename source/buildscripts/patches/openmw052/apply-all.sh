@@ -15,7 +15,7 @@ grep -Eq 'set\(OPENMW_VERSION_MINOR[[:space:]]+52\)' "$SRC/CMakeLists.txt" || {
     echo "ERROR: $SRC is not OpenMW 0.52" >&2; exit 1; }
 
 # Marker of the last patch in the list below.
-if grep -q OPENMW_ANDROID_052_GLES2_STATE "$SRC/components/terrain/material.cpp"; then
+if grep -q OPENMW_ANDROID_052_DIRECT_SCENE "$SRC/apps/openmw/mwrender/postprocessor.cpp"; then
     echo "OpenMW 0.52 Android patch chain: already applied"; exit 0
 fi
 export PYTHONDONTWRITEBYTECODE=1
@@ -47,6 +47,8 @@ PATCHERS=(
     apply-android-shadow-receiver       # Patch 57: released shadow filter
     apply-android-opaque-depth          # Patch 58: water depth on GLES2
     apply-android-gles2-state           # Patch 59: reflection depth format, terrain blending
+    apply-android-single-opaque-copy    # one copy of the opaque scene for the water
+    apply-android-direct-scene          # scene straight into the window
 )
 for NAME in "${PATCHERS[@]}"; do
     python3 "$DIR/$NAME.py" "$SRC" > "$LOG" 2>&1 || {
