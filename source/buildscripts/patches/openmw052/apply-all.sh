@@ -15,7 +15,7 @@ grep -Eq 'set\(OPENMW_VERSION_MINOR[[:space:]]+52\)' "$SRC/CMakeLists.txt" || {
     echo "ERROR: $SRC is not OpenMW 0.52" >&2; exit 1; }
 
 # Marker of the last patch in the list below.
-if grep -q OPENMW_ANDROID_052_DIALOGUE_KEYWORDS "$SRC/apps/openmw/mwdialogue/keywordsearch.cpp"; then
+if grep -q OPENMW_ANDROID_052_RIPPLES_IDLE "$SRC/apps/openmw/mwrender/ripples.cpp"; then
     echo "OpenMW 0.52 Android patch chain: already applied"; exit 0
 fi
 export PYTHONDONTWRITEBYTECODE=1
@@ -63,6 +63,16 @@ PATCHERS=(
     apply-android-water-prefetch        # prefetch in the transparent bin
     apply-android-gyro                  # gyro axes, sensor off in the background (issue #38)
     apply-android-dialogue-keywords     # topics in translations (issues #39, #40, #42, #43)
+    apply-android-shared-arrays         # common vertex arrays for the objects of a chunk
+    apply-android-skinning              # CPU skinning with vector instructions
+    apply-android-rig-culling           # actor parts outside the view
+    apply-android-key-segments          # animations keep their pair of keyframes
+    apply-android-light-slabs           # objects test only near lights
+    apply-android-idle-objects          # doors and containers without an animation
+    apply-android-first-node-path       # world position without collecting all paths
+    apply-android-focus-ray             # no object lookup for an empty ignore list
+    apply-android-reflection-in-view    # no water reflection while no water is drawn
+    apply-android-ripples-idle          # ripple simulation stops on calm water
 )
 for NAME in "${PATCHERS[@]}"; do
     python3 "$DIR/$NAME.py" "$SRC" > "$LOG" 2>&1 || {

@@ -253,6 +253,40 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   `OPENMW_DIALOGUE_WHOLE_WORDS`, `_WORD_FORMS`, `_INNER_TOPICS`
   (`ui/activity/DialogueOptions.kt`, Game settings > Advanced > Language).
   Edits the code of Patch 53, so it must come after it.
+- Patches for less CPU time in the engine, same picture. Each stands alone; when
+  the last one of the chain is dropped, change the marker check in `apply-all.sh`:
+  - `apply-android-shared-arrays.py` with `sharedarrays.hpp`: the objects of a
+    paged chunk lie in common vertex arrays, so OSG and gl4es bind less. Models
+    are shared between threads and only read; the chunk gets copies. Merged
+    geometry in every chunk, other objects only in active-grid chunks and with
+    8 GB of memory or more. An empty `RefnumMarker` in front keeps picking right.
+    `OPENMW_ANDROID_SHARED_ARRAYS=0`.
+  - `apply-android-skinning.py`: skinning loop with arm64 vector instructions,
+    bit for bit the result of the old loop, which other ABIs keep. A change to
+    one of the two loops in `riggeometry.cpp` has to go into the other as well.
+  - `apply-android-rig-culling.py`: each skinned part is tested against the view
+    with its own box, unless the model states wrong bone spheres. A part outside
+    the view keeps its last pose, which only rays from Lua mods can hit.
+    `OPENMW_ANDROID_RIG_CULLING=0`.
+  - `apply-android-key-segments.py`: keyframe interpolators keep their two keys.
+  - `apply-android-light-slabs.py` with `lightslabs.hpp`: from 16 lights on an
+    object tests only the lights near it.
+  - `apply-android-idle-objects.py`: doors, containers and activators without an
+    animation leave `CharacterController::update` at once. New work for objects
+    in there must be added to the condition.
+  - `apply-android-first-node-path.py`: `SceneUtil::getFirstParentalNodePath`
+    instead of collecting all paths to the root.
+  - `apply-android-focus-ray.py`: no object lookup while nothing is ignored.
+- Two patches for the GPU cost of shader water, same picture; each has an off
+  switch for the environment line:
+  - `apply-android-reflection-in-view.py`: the reflection is only rendered when
+    the water surface passed the culling of the same view in the same frame, and
+    once after a cell change to build its shaders. The reflection node must stay
+    behind the scene root in the graph, and nothing but the water shader may read
+    its texture. `OPENMW_ANDROID_REFLECTION_IN_VIEW=0`.
+  - `apply-android-ripples-idle.py`: the ripple simulation stops 600 passes after
+    the last ripple within its texture, when only rounding noise is left. Fewer
+    passes would freeze a rest of the waves. `OPENMW_ANDROID_RIPPLES_IDLE=0`.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private
