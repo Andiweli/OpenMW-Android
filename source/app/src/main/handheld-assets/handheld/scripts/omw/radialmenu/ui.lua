@@ -14,17 +14,17 @@ local emptyBg = util.color.rgb(0.05, 0.05, 0.05)
 
 local element = nil
 
-local function ensureLayer()
-    if not ui.layers.indexOf('RadialMenu') then
-        ui.layers.insertAfter('HUD', 'RadialMenu', { interactive = false })
-    end
+-- insertAfter only takes effect at the end of the frame, so the layer has to exist before
+-- the wheel is opened for the first time. Layers stay until the game is closed.
+if not ui.layers.indexOf('RadialMenu') then
+    ui.layers.insertAfter('HUD', 'RadialMenu', { interactive = false })
 end
 
 -- ui.screenSize() is in pixels; layouts use GUI units, which differ when GUI scaling is on.
 local function uiSize()
-    ensureLayer()
-    local size = ui.layers[ui.layers.indexOf('RadialMenu')].size
-    if size.x > 0 and size.y > 0 then
+    local index = ui.layers.indexOf('RadialMenu')
+    local size = index and ui.layers[index].size
+    if size and size.x > 0 and size.y > 0 then
         return size
     end
     return ui.screenSize()
@@ -244,7 +244,6 @@ local function hide()
 end
 
 local function show(state)
-    ensureLayer()
     hide()
     element = ui.create(buildLayout(state))
 end
