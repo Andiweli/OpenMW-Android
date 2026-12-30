@@ -15,7 +15,7 @@ grep -Eq 'set\(OPENMW_VERSION_MINOR[[:space:]]+52\)' "$SRC/CMakeLists.txt" || {
     echo "ERROR: $SRC is not OpenMW 0.52" >&2; exit 1; }
 
 # Marker of the last patch in the list below.
-if grep -q OPENMW_ANDROID_052_CHUNK_WORKER "$SRC/components/terrain/quadtreeworld.cpp"; then
+if grep -q OPENMW_ANDROID_052_WATER_PREFETCH "$SRC/apps/openmw/mwrender/waterawaretransparentbin.cpp"; then
     echo "OpenMW 0.52 Android patch chain: already applied"; exit 0
 fi
 export PYTHONDONTWRITEBYTECODE=1
@@ -57,6 +57,10 @@ PATCHERS=(
     apply-android-actor-preload         # equipment and levelled creatures in the cell preloader
     apply-android-paging-cell-objects   # no doors, containers, activators in active-grid chunks
     apply-android-chunk-worker          # chunks for a moved camera from the work queue
+    apply-android-uniform-stacks        # these four belong to patches/osg: uniforms by number
+    apply-android-shadow-positions      # opaque shadow casters send positions only
+    apply-android-shadow-leaves         # state graph table
+    apply-android-water-prefetch        # prefetch in the transparent bin
 )
 for NAME in "${PATCHERS[@]}"; do
     python3 "$DIR/$NAME.py" "$SRC" > "$LOG" 2>&1 || {

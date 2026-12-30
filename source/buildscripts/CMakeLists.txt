@@ -382,6 +382,8 @@ ExternalProject_Add(mygui
         URL_HASH ${MYGUI_HASH}
         DOWNLOAD_DIR ${download_dir}
 
+        PATCH_COMMAND python3 ${CMAKE_SOURCE_DIR}/patches/mygui/apply-skip-empty-layers.py <SOURCE_DIR>
+
         CONFIGURE_COMMAND ${wrapper_command} cmake <SOURCE_DIR>
         ${COMMON_CMAKE_ARGS}
         -DMYGUI_RENDERSYSTEM=1
@@ -396,6 +398,7 @@ ExternalProject_Add(mygui
         BUILD_COMMAND ${wrapper_command} $(MAKE)
 
         INSTALL_COMMAND ${wrapper_command} $(MAKE) install
+        COMMAND bash ${CMAKE_SOURCE_DIR}/patches/library-patches.sh stamp mygui ${prefix}
 )
 
 ExternalProject_Add(lz4
@@ -551,7 +554,19 @@ set(OSG_PATCH
         patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/force-add-plugins.patch &&
         patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/dae_collada.patch &&
         patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/android-shadow-texture-compat.patch &&
-        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/0005-CullSettings-make-inheritanceMask-atomic-to-silence-.patch
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/0005-CullSettings-make-inheritanceMask-atomic-to-silence-.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/android-uniforms-by-id.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/android-skip-unchanged-state.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/android-state-graph-path.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/android-cull-inherit-planes.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/android-affine-bounds.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/android-matrix-neon.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/android-node-path-matrix.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/android-particle-arrays.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/android-shadow-positions.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/android-buffer-flush.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/android-state-graph-table.patch &&
+        patch -d <SOURCE_DIR> -p1 -t -N < ${CMAKE_SOURCE_DIR}/patches/osg/android-prefetch.patch
 )
 
 ExternalProject_Add(osg
@@ -572,6 +587,7 @@ ExternalProject_Add(osg
 
         INSTALL_COMMAND mkdir -p <SOURCE_DIR>/3rdparty/build/libpng <SOURCE_DIR>/3rdparty/build/libjpeg <SOURCE_DIR>/3rdparty/build/freetype
         COMMAND $(MAKE) install
+        COMMAND bash ${CMAKE_SOURCE_DIR}/patches/library-patches.sh stamp osg ${prefix}
 )
 
 set(OPENMW_COMMON

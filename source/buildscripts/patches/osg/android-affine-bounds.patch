@@ -1,0 +1,50 @@
+A group with one child takes over the bounding sphere of the child, and an affine
+transform scales the radius by its longest axis instead of moving three points.
+
+--- a/src/osg/Group.cpp
++++ b/src/osg/Group.cpp
+@@ -356,6 +356,17 @@ BoundingSphere Group::computeBound() const
+         return bsphere;
+     }
+
++    if (_children.size()==1)
++    {
++        const osg::Node* child = _children.front().get();
++        if (!child->asDrawable())
++        {
++            const osg::Transform* transform = child->asTransform();
++            if (!transform || transform->getReferenceFrame()==osg::Transform::RELATIVE_RF) return child->getBound();
++            return bsphere;
++        }
++    }
++
+     // note, special handling of the case when a child is an Transform,
+     // such that only Transforms which are relative to their parents coordinates frame (i.e this group)
+     // are handled, Transform relative to and absolute reference frame are ignored.
+--- a/src/osg/Transform.cpp
++++ b/src/osg/Transform.cpp
+@@ -163,6 +163,24 @@ BoundingSphere Transform::computeBound() const
+
+     computeLocalToWorldMatrix(l2w,NULL);
+
++    if (l2w(0,3)==0.0 && l2w(1,3)==0.0 && l2w(2,3)==0.0 && l2w(3,3)==1.0)
++    {
++        // The rows are the images of the axes, the longest one scales the radius.
++        double scale2 = 0.0;
++        for(int row=0; row<3; ++row)
++        {
++            scale2 = osg::maximum(scale2, l2w(row,0)*l2w(row,0) + l2w(row,1)*l2w(row,1) + l2w(row,2)*l2w(row,2));
++        }
++
++        const osg::BoundingSphere::vec_type center = bsphere._center;
++        for(int i=0; i<3; ++i)
++        {
++            bsphere._center[i] = center.x()*l2w(0,i) + center.y()*l2w(1,i) + center.z()*l2w(2,i) + l2w(3,i);
++        }
++        bsphere._radius *= sqrt(scale2);
++        return bsphere;
++    }
++
+     osg::BoundingSphere::vec_type xdash = bsphere._center;
+     xdash.x() += bsphere._radius;
+     xdash = xdash*l2w;

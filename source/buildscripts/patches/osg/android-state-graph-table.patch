@@ -1,0 +1,199 @@
+Less bookkeeping in the state graph. Nodes with more than 8 children find a child in
+a hash table, and only the nodes that got a leaf in the last frame are emptied; the
+old code visited all of them. Code that fills _leaves itself must call registerLeaves().
+Needs android-shadow-positions.patch and patches/openmw052/apply-android-shadow-leaves.py.
+
+--- a/include/osgUtil/StateGraph
++++ b/include/osgUtil/StateGraph
+@@ -15,6 +15,7 @@
+ #define OSGUTIL_STATEGRAPH 1
+
+ #define OSGUTIL_STATEGRAPH_POSITION_ONLY 1
++#define OSGUTIL_STATEGRAPH_REGISTER_LEAVES 1
+
+ #include <osg/Matrix>
+ #include <osg/Drawable>
+@@ -70,6 +71,18 @@ class OSGUTIL_EXPORT StateGraph : public osg::Object
+         /** The leaves only need the vertex positions, set by the depth-only shadow pass.*/
+         bool                                _positionOnly;
+
++        /** The top of the tree, owner of _graphsWithLeaves.*/
++        StateGraph*                         _root;
++
++        /** Hash table of _children, open addressing. Empty until there are more than 8 and after one was erased.*/
++        std::vector< std::pair<const osg::StateSet*, StateGraph*> > _childTable;
++
++        /** Every graph of the tree that may have leaves. Only used in the root.*/
++        std::vector<StateGraph*>            _graphsWithLeaves;
++
++        /** Has to be called whenever empty _leaves are filled without addLeaf().*/
++        inline void registerLeaves() { _root->_graphsWithLeaves.push_back(this); }
++
+         StateGraph():
+             _parent(NULL),
+             _stateset(NULL),
+@@ -78,7 +91,8 @@ class OSGUTIL_EXPORT StateGraph : public osg::Object
+             _minimumDistance(0),
+             _userData(NULL),
+             _dynamic(false),
+-            _positionOnly(false)
++            _positionOnly(false),
++            _root(this)
+         {
+         }
+
+@@ -90,7 +104,8 @@ class OSGUTIL_EXPORT StateGraph : public osg::Object
+             _minimumDistance(0),
+             _userData(NULL),
+             _dynamic(false),
+-            _positionOnly(false)
++            _positionOnly(false),
++            _root(parent ? parent->_root : this)
+         {
+             if (_parent) _depth = _parent->_depth + 1;
+
+@@ -221,6 +236,8 @@ class OSGUTIL_EXPORT StateGraph : public osg::Object
+
+         inline StateGraph* find_or_insert(const osg::StateSet* stateset)
+         {
++            if (_children.size()>8) return find_or_insert_in_table(stateset);
++
+             // search for the appropriate state group, return it if found.
+             ChildList::iterator itr = _children.find(stateset);
+             if (itr!=_children.end()) return itr->second.get();
+@@ -239,6 +256,7 @@ class OSGUTIL_EXPORT StateGraph : public osg::Object
+             {
+                 _averageDistance = FLT_MAX; // signify dirty.
+                 _minimumDistance = FLT_MAX; // signify dirty.
++                if (_leaves.empty()) registerLeaves();
+                 _leaves.push_back(leaf);
+                 leaf->_parent = this;
+                 if (_dynamic) leaf->_dynamic = true;
+@@ -324,6 +342,10 @@ class OSGUTIL_EXPORT StateGraph : public osg::Object
+
+     private:
+
++        StateGraph* find_or_insert_in_table(const osg::StateSet* stateset);
++        void cleanAll();
++        void pruneChildren();
++
+         /// disallow copy construction.
+         StateGraph(const StateGraph&) : osg::Object() {}
+         /// disallow copy operator.
+--- a/src/osgUtil/StateGraph.cpp
++++ b/src/osgUtil/StateGraph.cpp
+@@ -14,11 +14,58 @@
+
+ #include <osg/Notify>
+
++#include <algorithm>
++#include <cstdint>
++
+ using namespace osg;
+ using namespace osgUtil;
+
++typedef std::vector< std::pair<const osg::StateSet*, StateGraph*> > ChildTable;
++
++/** The slot of stateset, or the free slot where it belongs.*/
++static size_t findSlot(const ChildTable& table, const osg::StateSet* stateset)
++{
++    const size_t mask = table.size()-1;
++    size_t slot = ((reinterpret_cast<std::uintptr_t>(stateset)*UINT64_C(0x9e3779b97f4a7c15)) >> 32) & mask;
++    while (table[slot].second && table[slot].first!=stateset) slot = (slot+1) & mask;
++    return slot;
++}
++
++StateGraph* StateGraph::find_or_insert_in_table(const osg::StateSet* stateset)
++{
++    if (_childTable.size()<2*_children.size())
++    {
++        size_t size = 32;
++        while (size<4*_children.size()) size *= 2;
++        _childTable.assign(size, ChildTable::value_type());
++        for(ChildList::iterator itr=_children.begin(); itr!=_children.end(); ++itr)
++        {
++            _childTable[findSlot(_childTable, itr->first)] = ChildTable::value_type(itr->first, itr->second.get());
++        }
++    }
++
++    ChildTable::value_type& entry = _childTable[findSlot(_childTable, stateset)];
++    if (!entry.second)
++    {
++        entry.first = stateset;
++        entry.second = new StateGraph(this,stateset);
++        _children[stateset] = entry.second;
++    }
++    return entry.second;
++}
++
+ void StateGraph::reset()
+ {
++    // The graphs below this one are about to be deleted.
++    std::vector<StateGraph*>& used = _root->_graphsWithLeaves;
++    used.erase(std::remove_if(used.begin(), used.end(), [this](const StateGraph* graph)
++    {
++        while (graph && graph!=this) graph = graph->_parent;
++        return graph!=0;
++    }), used.end());
++    _childTable.clear();
++    _root = this;
++
+     _parent = NULL;
+     _stateset = NULL;
+
+@@ -31,6 +78,18 @@ void StateGraph::reset()
+ /** recursively clean the StateGraph of all its drawables, lights and depths.
+   * Leaves children intact, and ready to be populated again.*/
+ void StateGraph::clean()
++{
++    if (_root!=this)
++    {
++        cleanAll();
++        return;
++    }
++
++    for(size_t i=0; i<_graphsWithLeaves.size(); ++i) _graphsWithLeaves[i]->_leaves.clear();
++    _graphsWithLeaves.clear();
++}
++
++void StateGraph::cleanAll()
+ {
+
+     // clean local drawables etc.
+@@ -41,24 +100,34 @@ void StateGraph::clean()
+         itr!=_children.end();
+         ++itr)
+     {
+-        itr->second->clean();
++        itr->second->cleanAll();
+     }
+
+ }
+
+ /** recursively prune the StateGraph of empty children.*/
+ void StateGraph::prune()
++{
++    // A graph whose leaves were moved away can be deleted here.
++    std::vector<StateGraph*>& used = _root->_graphsWithLeaves;
++    used.erase(std::remove_if(used.begin(), used.end(), [](const StateGraph* graph) { return graph->_leaves.empty(); }), used.end());
++
++    pruneChildren();
++}
++
++void StateGraph::pruneChildren()
+ {
+     // call prune on all children.
+     ChildList::iterator citr=_children.begin();
+     while(citr!=_children.end())
+     {
+-        citr->second->prune();
++        citr->second->pruneChildren();
+
+         if (citr->second->empty())
+         {
+             ChildList::iterator ditr= citr++;
+             _children.erase(ditr);
++            _childTable.clear();
+         }
+         else ++citr;
+     }

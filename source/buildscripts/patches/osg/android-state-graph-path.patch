@@ -1,0 +1,92 @@
+Moving to the next state graph node pushes the state sets by recursion instead of
+collecting the path in a temporary vector (one allocation per move).
+
+--- a/include/osgUtil/StateGraph
++++ b/include/osgUtil/StateGraph
+@@ -238,31 +238,21 @@ class OSGUTIL_EXPORT StateGraph : public osg::Object
+             }
+         }
+
++        /** Push the StateSets on the path from ancestor, exclusive, down to sg.*/
++        static inline void pushStateGraphPath(osg::State& state,StateGraph* sg,const StateGraph* ancestor)
++        {
++            if (sg==ancestor) return;
++            pushStateGraphPath(state,sg->_parent,ancestor);
++            if (sg->getStateSet()) state.pushStateSet(sg->getStateSet());
++        }
++
+         static inline void moveStateGraph(osg::State& state,StateGraph* sg_curr,StateGraph* sg_new)
+         {
+             if (sg_new==sg_curr || sg_new==NULL) return;
+
+             if (sg_curr==NULL)
+             {
+-
+-                // use return path to trace back steps to sg_new.
+-                std::vector<StateGraph*> return_path;
+-                return_path.reserve(sg_new->_depth+1);
+-
+-                // need to pop back root render graph.
+-                do
+-                {
+-                    return_path.push_back(sg_new);
+-                    sg_new = sg_new->_parent;
+-                } while (sg_new);
+-
+-                for(std::vector<StateGraph*>::reverse_iterator itr=return_path.rbegin();
+-                    itr!=return_path.rend();
+-                    ++itr)
+-                {
+-                    StateGraph* rg = (*itr);
+-                    if (rg->getStateSet()) state.pushStateSet(rg->getStateSet());
+-                }
++                pushStateGraphPath(state,sg_new,NULL);
+                 return;
+             }
+
+@@ -287,39 +277,18 @@ class OSGUTIL_EXPORT StateGraph : public osg::Object
+                 sg_curr = sg_curr->_parent;
+             }
+
+-            // use return path to trace back steps to sg_new.
+-            std::vector<StateGraph*> return_path;
+-            return_path.reserve(sg_new->_depth+1);
++            // find the ancestor that both share.
++            StateGraph* ancestor = sg_new;
++            while (ancestor->_depth>sg_curr->_depth) ancestor = ancestor->_parent;
+
+-            // need to pop back up to the same depth as the curr state group.
+-            while (sg_new->_depth>sg_curr->_depth)
+-            {
+-                return_path.push_back(sg_new);
+-                sg_new = sg_new->_parent;
+-            }
+-
+-            // now pop back up both parent paths until they agree.
+-
+-            // DRT - 10/22/02
+-            // should be this to conform with above case where two StateGraph
+-            // nodes have the same parent
+-            while (sg_curr != sg_new)
++            while (sg_curr != ancestor)
+             {
+                 if (sg_curr->getStateSet()) state.popStateSet();
+                 sg_curr = sg_curr->_parent;
+-
+-                return_path.push_back(sg_new);
+-                sg_new = sg_new->_parent;
+-            }
+-
+-            for(std::vector<StateGraph*>::reverse_iterator itr=return_path.rbegin();
+-                itr!=return_path.rend();
+-                ++itr)
+-            {
+-                StateGraph* rg = (*itr);
+-                if (rg->getStateSet()) state.pushStateSet(rg->getStateSet());
++                ancestor = ancestor->_parent;
+             }
+
++            pushStateGraphPath(state,sg_new,ancestor);
+         }
+
+         inline static void moveToRootStateGraph(osg::State& state,StateGraph* sg_curr)

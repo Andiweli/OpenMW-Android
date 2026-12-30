@@ -1,0 +1,90 @@
+Matrix products with NEON on arm64. Other architectures keep the original code.
+
+--- a/src/osg/Matrix_implementation.cpp
++++ b/src/osg/Matrix_implementation.cpp
+@@ -37,6 +37,58 @@ using namespace osg;
+     +((a)._mat[r][3] * (b)._mat[3][c])
+
+
++#if defined(__aarch64__)
++#include <arm_neon.h>
++
++namespace
++{
++
++// r = a * b with the operations in the order in which INNER_PRODUCT is contracted to fused ones. r may be a or b.
++inline void multiply(double (&r)[4][4], const double (&a)[4][4], const double (&b)[4][4])
++{
++    const float64x2x2_t b0 = {{ vld1q_f64(b[0]), vld1q_f64(b[0]+2) }};
++    const float64x2x2_t b1 = {{ vld1q_f64(b[1]), vld1q_f64(b[1]+2) }};
++    const float64x2x2_t b2 = {{ vld1q_f64(b[2]), vld1q_f64(b[2]+2) }};
++    const float64x2x2_t b3 = {{ vld1q_f64(b[3]), vld1q_f64(b[3]+2) }};
++    for(int row=0; row<4; ++row)
++    {
++        const float64x2_t xy = vld1q_f64(a[row]);
++        const float64x2_t zw = vld1q_f64(a[row]+2);
++        for(int i=0; i<2; ++i)
++        {
++            float64x2_t sum = vmulq_laneq_f64(b1.val[i], xy, 1);
++            sum = vfmaq_laneq_f64(sum, b0.val[i], xy, 0);
++            sum = vfmaq_laneq_f64(sum, b2.val[i], zw, 0);
++            sum = vfmaq_laneq_f64(sum, b3.val[i], zw, 1);
++            vst1q_f64(r[row]+2*i, sum);
++        }
++    }
++}
++
++inline void multiply(float (&r)[4][4], const float (&a)[4][4], const float (&b)[4][4])
++{
++    const float32x4_t b0 = vld1q_f32(b[0]);
++    const float32x4_t b1 = vld1q_f32(b[1]);
++    const float32x4_t b2 = vld1q_f32(b[2]);
++    const float32x4_t b3 = vld1q_f32(b[3]);
++    for(int row=0; row<4; ++row)
++    {
++        const float32x4_t v = vld1q_f32(a[row]);
++        float32x4_t sum = vmulq_laneq_f32(b1, v, 1);
++        sum = vfmaq_laneq_f32(sum, b0, v, 0);
++        sum = vfmaq_laneq_f32(sum, b2, v, 2);
++        sum = vfmaq_laneq_f32(sum, b3, v, 3);
++        vst1q_f32(r[row], sum);
++    }
++}
++
++}
++
++#define MULTIPLY_AND_RETURN(a, b) multiply(_mat, (a)._mat, (b)._mat); return;
++#else
++#define MULTIPLY_AND_RETURN(a, b)
++#endif
++
+ Matrix_implementation::Matrix_implementation( value_type a00, value_type a01, value_type a02, value_type a03,
+                   value_type a10, value_type a11, value_type a12, value_type a13,
+                   value_type a20, value_type a21, value_type a22, value_type a23,
+@@ -452,6 +504,8 @@ void Matrix_implementation::makeRotate( value_type angle1, const Vec3d& axis1,
+
+ void Matrix_implementation::mult( const Matrix_implementation& lhs, const Matrix_implementation& rhs )
+ {
++    MULTIPLY_AND_RETURN(lhs, rhs)
++
+     if (&lhs==this)
+     {
+         postMult(rhs);
+@@ -485,6 +539,8 @@ void Matrix_implementation::mult( const Matrix_implementation& lhs, const Matrix
+
+ void Matrix_implementation::preMult( const Matrix_implementation& other )
+ {
++    MULTIPLY_AND_RETURN(other, *this)
++
+     // brute force method requiring a copy
+     //Matrix_implementation tmp(other* *this);
+     // *this = tmp;
+@@ -506,6 +562,8 @@ void Matrix_implementation::preMult( const Matrix_implementation& other )
+
+ void Matrix_implementation::postMult( const Matrix_implementation& other )
+ {
++    MULTIPLY_AND_RETURN(*this, other)
++
+     // brute force method requiring a copy
+     //Matrix_implementation tmp(*this * other);
+     // *this = tmp;
