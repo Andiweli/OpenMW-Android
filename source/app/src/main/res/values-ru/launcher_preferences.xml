@@ -105,6 +105,13 @@
     <string name="pref_omw050_controller_tooltips_summary">Подсказки без нажатия R3.</string>
     <string name="pref_omw051_controller_trigger_thresholds_title">Чувствительность курков</string>
     <string name="pref_omw051_controller_trigger_thresholds_dialogtitle">Чувствительность курков</string>
+    <string name="pref_gyro_enabled_title">Прицеливание гироскопом</string>
+    <string name="pref_gyro_enabled_summary">Поворачивайте и наклоняйте устройство, чтобы осматриваться, вместе со стиками или касанием. В меню отключено.</string>
+    <string name="pref_gyro_unavailable">В этом устройстве нет гироскопа.</string>
+    <string name="pref_gyro_horizontal_sensitivity_title">Чувствительность по горизонтали</string>
+    <string name="pref_gyro_vertical_sensitivity_title">Чувствительность по вертикали</string>
+    <string name="pref_gyro_invert_horizontal_title">Инверсия по горизонтали</string>
+    <string name="pref_gyro_invert_vertical_title">Инверсия по вертикали</string>
     <string name="pref_controls_summary">Положение, размер и прозрачность кнопок.</string>
     <string name="gs_framerate_limit_summary">%s FPS</string>
     <string name="l10n_settings_audio_title">Аудио</string>
@@ -122,6 +129,12 @@
     <string name="pref_utf8_plugins_empty">Нет включённых плагинов. Сначала включите перевод в разделе «Моды».</string>
     <string name="pref_voice_subtitles_sync_title">Субтитры до конца реплики</string>
     <string name="pref_voice_subtitles_sync_summary">Оставляет субтитр озвученной реплики на экране до конца голоса. Полезно для переводов, текст которых короче английской озвучки. Субтитры должны быть включены в настройках игры.</string>
+    <string name="pref_dialogue_whole_words_title">Темы только целыми словами</string>
+    <string name="pref_dialogue_whole_words_summary">Темы разговоров распознаются только как целые слова: «nord» больше не совпадает с «nordeste». Для других форм, например «nords», тогда нужна словоформа.</string>
+    <string name="pref_dialogue_word_forms_title">Словоформы из файлов .top</string>
+    <string name="pref_dialogue_word_forms_summary">Темы разговоров распознаются и в словоформах, которые перевод перечисляет в своём файле .top, например «Nórdica» для «Nord».</string>
+    <string name="pref_dialogue_inner_topics_title">Темы внутри тем</string>
+    <string name="pref_dialogue_inner_topics_summary">Длинная тема открывает и темы, которые в ней содержатся, если собеседник что-то о них знает. Ссылка остаётся за самой длинной темой.</string>
     <string name="game_settings_game_mechanics_title">Игровой процесс</string>
     <string name="game_settings_visuals_title">Графика</string>
     <string name="game_settings_shadows_title">Тени</string>

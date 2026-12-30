@@ -42,6 +42,7 @@ import com.libopenmw.openmw.R
 import constants.Constants
 
 import ui.activity.ConfigureControls
+import ui.activity.GyroSettings
 import utils.MyApp
 import java.util.*
 
@@ -73,13 +74,19 @@ class FragmentSettings : PreferenceFragment(), OnSharedPreferenceChangeListener 
                 ),
                 "pref_gamma" to ui.launcher.PreferencePageView.SliderSpec(
                     minimum = 1.0f, maximum = 3.0f, step = 0.1f, defaultValue = 1.0f
-                )
+                ),
+                GyroSettings.PREF_HORIZONTAL to gyroSensitivitySlider(),
+                GyroSettings.PREF_VERTICAL to gyroSensitivitySlider()
             ),
             navigationKeys = setOf("pref_controls")
         )
         page = view
         return view
     }
+
+    private fun gyroSensitivitySlider() = ui.launcher.PreferencePageView.SliderSpec(
+        minimum = 0.1f, maximum = 5.0f, step = 0.1f, defaultValue = 1.0f
+    )
 
     override fun onDestroyView() {
         page = null
@@ -96,6 +103,14 @@ class FragmentSettings : PreferenceFragment(), OnSharedPreferenceChangeListener 
         prepareControllerTriggerPreference()
         updateGammaState()
         updateHandheldState()
+
+        // Without a gyroscope the setting is greyed out, and so are the settings depending on it.
+        if (!GyroSettings.hasGyroscope(activity)) {
+            findPreference(GyroSettings.PREF_ENABLED)?.apply {
+                isEnabled = false
+                setSummary(R.string.pref_gyro_unavailable)
+            }
+        }
 
         // Make launcher entries that open another screen visually distinct.
         listOf("pref_controls").forEach { key ->

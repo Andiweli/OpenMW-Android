@@ -312,6 +312,7 @@
     <string name="launcher_group_interface">Interface</string>
     <string name="launcher_group_controls">Commandes</string>
     <string name="launcher_group_onscreen">Disposition à l\'écran</string>
+    <string name="launcher_group_gyro">Gyroscope</string>
     <string name="launcher_group_sound">Options sonores</string>
     <string name="launcher_group_saves">Sauvegardes</string>
     <string name="launcher_group_language">Langue</string>

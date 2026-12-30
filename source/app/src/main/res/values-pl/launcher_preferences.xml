@@ -105,6 +105,13 @@
     <string name="pref_omw050_controller_tooltips_summary">Podpowiedzi bez naciskania R3.</string>
     <string name="pref_omw051_controller_trigger_thresholds_title">Czułość spustów</string>
     <string name="pref_omw051_controller_trigger_thresholds_dialogtitle">Czułość spustów</string>
+    <string name="pref_gyro_enabled_title">Celowanie żyroskopem</string>
+    <string name="pref_gyro_enabled_summary">Obracaj i przechylaj urządzenie, aby się rozglądać, razem z gałkami lub dotykiem. Wyłączone w menu.</string>
+    <string name="pref_gyro_unavailable">To urządzenie nie ma żyroskopu.</string>
+    <string name="pref_gyro_horizontal_sensitivity_title">Czułość pozioma</string>
+    <string name="pref_gyro_vertical_sensitivity_title">Czułość pionowa</string>
+    <string name="pref_gyro_invert_horizontal_title">Odwróć poziomo</string>
+    <string name="pref_gyro_invert_vertical_title">Odwróć pionowo</string>
     <string name="pref_controls_summary">Położenie, rozmiar i przezroczystość przycisków.</string>
     <string name="gs_framerate_limit_summary">%s FPS</string>
     <string name="l10n_settings_audio_title">Dźwięk</string>
@@ -122,6 +129,12 @@
     <string name="pref_utf8_plugins_empty">Żaden plugin nie jest włączony. Najpierw włącz tłumaczenie w Modach.</string>
     <string name="pref_voice_subtitles_sync_title">Napisy do końca kwestii</string>
     <string name="pref_voice_subtitles_sync_summary">Pozostawia napis mówionej kwestii na ekranie do końca nagrania. Przydaje się w tłumaczeniach, których tekst jest krótszy niż angielski głos. Napisy muszą być włączone w opcjach gry.</string>
+    <string name="pref_dialogue_whole_words_title">Tematy tylko jako całe słowa</string>
+    <string name="pref_dialogue_whole_words_summary">Tematy rozmów są rozpoznawane tylko jako całe słowa: „nord” nie pasuje już do „nordeste”. Liczba mnoga, np. „nords”, wymaga wtedy formy słowa.</string>
+    <string name="pref_dialogue_word_forms_title">Formy słów z plików .top</string>
+    <string name="pref_dialogue_word_forms_summary">Tematy rozmów są rozpoznawane także w formach słów, które tłumaczenie podaje w pliku .top, np. „Nórdica” dla „Nord”.</string>
+    <string name="pref_dialogue_inner_topics_title">Tematy wewnątrz tematów</string>
+    <string name="pref_dialogue_inner_topics_summary">Dłuższy temat ujawnia też zawarte w nim tematy, jeśli rozmówca coś o nich wie. Odnośnik prowadzi nadal do najdłuższego tematu.</string>
     <string name="game_settings_game_mechanics_title">Rozgrywka</string>
     <string name="game_settings_visuals_title">Grafika</string>
     <string name="game_settings_shadows_title">Cienie</string>

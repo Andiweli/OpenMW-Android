@@ -105,6 +105,13 @@
     <string name="pref_omw050_controller_tooltips_summary">Tooltips without pressing R3.</string>
     <string name="pref_omw051_controller_trigger_thresholds_title">Trigger Sensitivity</string>
     <string name="pref_omw051_controller_trigger_thresholds_dialogtitle">Trigger Sensitivity</string>
+    <string name="pref_gyro_enabled_title">Gyro Aiming</string>
+    <string name="pref_gyro_enabled_summary">Turn and tilt the device to look around, together with the sticks or touch. Off in menus.</string>
+    <string name="pref_gyro_unavailable">This device has no gyroscope.</string>
+    <string name="pref_gyro_horizontal_sensitivity_title">Horizontal Sensitivity</string>
+    <string name="pref_gyro_vertical_sensitivity_title">Vertical Sensitivity</string>
+    <string name="pref_gyro_invert_horizontal_title">Invert Horizontal</string>
+    <string name="pref_gyro_invert_vertical_title">Invert Vertical</string>
     <string name="pref_controls_summary">Position, size and opacity of the buttons.</string>
     <string name="gs_framerate_limit_summary">%s FPS</string>
     <string name="l10n_settings_audio_title">Audio</string>
@@ -122,6 +129,12 @@
     <string name="pref_utf8_plugins_empty">No plugins are enabled. Enable the translation under Mods first.</string>
     <string name="pref_voice_subtitles_sync_title">Subtitles follow the voice</string>
     <string name="pref_voice_subtitles_sync_summary">Keeps the subtitle of a voiced line on screen until the voice ends. Helps with translations whose text is shorter than the English voice. Subtitles must be on in the game options.</string>
+    <string name="pref_dialogue_whole_words_title">Topics as whole words</string>
+    <string name="pref_dialogue_whole_words_summary">Dialogue topics are only found as whole words: “nord” no longer matches “nordeste”. Plurals such as “nords” then need a word form.</string>
+    <string name="pref_dialogue_word_forms_title">Word forms from .top files</string>
+    <string name="pref_dialogue_word_forms_summary">Dialogue topics are also found in the word forms that a translation lists in its .top file, such as “Nórdica” for “Nord”.</string>
+    <string name="pref_dialogue_inner_topics_title">Topics inside topics</string>
+    <string name="pref_dialogue_inner_topics_summary">A longer topic also teaches the topics it contains, if the person knows something about them. Links stay with the longest topic.</string>
     <string name="game_settings_game_mechanics_title">Gameplay</string>
     <string name="game_settings_visuals_title">Visuals</string>
     <string name="game_settings_shadows_title">Shadows</string>

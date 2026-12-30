@@ -14,6 +14,11 @@
         <CheckBoxPreference android:key="pref_show_qp" android:title="@string/pref_show_qp" />
         <CheckBoxPreference android:key="pref_show_fn" android:title="@string/pref_show_fn" />
         <CheckBoxPreference android:key="pref_screen_keeper" android:title="@string/pref_screen_keeper" />
+        <CheckBoxPreference android:key="pref_gyro_enabled" android:title="@string/pref_gyro_enabled_title" android:summary="@string/pref_gyro_enabled_summary" android:defaultValue="false" />
+        <Preference android:key="pref_gyro_horizontal_sensitivity" android:title="@string/pref_gyro_horizontal_sensitivity_title" android:dependency="pref_gyro_enabled" />
+        <Preference android:key="pref_gyro_vertical_sensitivity" android:title="@string/pref_gyro_vertical_sensitivity_title" android:dependency="pref_gyro_enabled" />
+        <CheckBoxPreference android:key="pref_gyro_invert_horizontal" android:title="@string/pref_gyro_invert_horizontal_title" android:dependency="pref_gyro_enabled" android:defaultValue="false" />
+        <CheckBoxPreference android:key="pref_gyro_invert_vertical" android:title="@string/pref_gyro_invert_vertical_title" android:dependency="pref_gyro_enabled" android:defaultValue="false" />
     </PreferenceCategory>
     <PreferenceCategory android:key="cat_ui_onscreen" android:title="@string/launcher_section_onscreen">
         <Preference android:title="@string/action_show_screen_controls" android:key="pref_controls" android:summary="@string/pref_controls_summary" />

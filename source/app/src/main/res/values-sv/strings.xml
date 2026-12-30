@@ -312,6 +312,7 @@
     <string name="launcher_group_interface">Gränssnitt</string>
     <string name="launcher_group_controls">Styrning</string>
     <string name="launcher_group_onscreen">Skärmlayout</string>
+    <string name="launcher_group_gyro">Gyroskop</string>
     <string name="launcher_group_sound">Ljudval</string>
     <string name="launcher_group_saves">Sparfiler</string>
     <string name="launcher_group_language">Språk</string>

@@ -105,6 +105,13 @@
     <string name="pref_omw050_controller_tooltips_summary">Tooltips ohne R3-Druck.</string>
     <string name="pref_omw051_controller_trigger_thresholds_title">Trigger-Empfindlichkeit</string>
     <string name="pref_omw051_controller_trigger_thresholds_dialogtitle">Trigger-Empfindlichkeit</string>
+    <string name="pref_gyro_enabled_title">Gyro-Zielen</string>
+    <string name="pref_gyro_enabled_summary">Gerät drehen und neigen, um sich umzusehen, zusammen mit Sticks oder Touch. In Menüs aus.</string>
+    <string name="pref_gyro_unavailable">Dieses Gerät hat kein Gyroskop.</string>
+    <string name="pref_gyro_horizontal_sensitivity_title">Empfindlichkeit horizontal</string>
+    <string name="pref_gyro_vertical_sensitivity_title">Empfindlichkeit vertikal</string>
+    <string name="pref_gyro_invert_horizontal_title">Horizontal umkehren</string>
+    <string name="pref_gyro_invert_vertical_title">Vertikal umkehren</string>
     <string name="pref_controls_summary">Position, Größe und Deckkraft der Tasten.</string>
     <string name="gs_framerate_limit_summary">%s FPS</string>
     <string name="l10n_settings_audio_title">Audio</string>
@@ -122,6 +129,12 @@
     <string name="pref_utf8_plugins_empty">Keine Plugins aktiviert. Aktiviere die Übersetzung zuerst unter Mods.</string>
     <string name="pref_voice_subtitles_sync_title">Untertitel bis Sprachende</string>
     <string name="pref_voice_subtitles_sync_summary">Lässt den Untertitel einer gesprochenen Zeile stehen, bis die Stimme endet. Hilft bei Übersetzungen, deren Text kürzer ist als die englische Sprachausgabe. Untertitel müssen in den Spieloptionen an sein.</string>
+    <string name="pref_dialogue_whole_words_title">Themen nur als ganze Wörter</string>
+    <string name="pref_dialogue_whole_words_summary">Gesprächsthemen werden nur als ganze Wörter erkannt: „nord“ passt nicht mehr auf „nordeste“. Mehrzahlformen wie „nords“ brauchen dann eine Wortform.</string>
+    <string name="pref_dialogue_word_forms_title">Wortformen aus .top-Dateien</string>
+    <string name="pref_dialogue_word_forms_summary">Gesprächsthemen werden auch in den Wortformen erkannt, die eine Übersetzung in ihrer .top-Datei auflistet, z. B. „Nórdica“ für „Nord“.</string>
+    <string name="pref_dialogue_inner_topics_title">Themen in längeren Themen</string>
+    <string name="pref_dialogue_inner_topics_summary">Ein längeres Thema macht auch die Themen bekannt, die darin stecken, wenn die Person etwas dazu weiß. Verlinkt bleibt das längste Thema.</string>
     <string name="game_settings_game_mechanics_title">Gameplay</string>
     <string name="game_settings_visuals_title">Grafik</string>
     <string name="game_settings_shadows_title">Schatten</string>

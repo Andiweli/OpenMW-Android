@@ -636,6 +636,7 @@ class PreferencePageView(
             "pref_uiScaling" to R.string.launcher_group_interface,
             "pref_omw051_controller_trigger_thresholds" to R.string.launcher_group_controls,
             "pref_controls" to R.string.launcher_group_onscreen,
+            "pref_gyro_enabled" to R.string.launcher_group_gyro,
             // Audio
             "pref_omw050_doppler" to R.string.launcher_group_sound
         )

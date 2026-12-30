@@ -105,6 +105,13 @@
     <string name="pref_omw050_controller_tooltips_summary">Infobulles sans appuyer sur R3.</string>
     <string name="pref_omw051_controller_trigger_thresholds_title">Sensibilité des gâchettes</string>
     <string name="pref_omw051_controller_trigger_thresholds_dialogtitle">Sensibilité des gâchettes</string>
+    <string name="pref_gyro_enabled_title">Visée au gyroscope</string>
+    <string name="pref_gyro_enabled_summary">Tournez et inclinez l’appareil pour regarder autour de vous, en plus des sticks ou du tactile. Désactivé dans les menus.</string>
+    <string name="pref_gyro_unavailable">Cet appareil n’a pas de gyroscope.</string>
+    <string name="pref_gyro_horizontal_sensitivity_title">Sensibilité horizontale</string>
+    <string name="pref_gyro_vertical_sensitivity_title">Sensibilité verticale</string>
+    <string name="pref_gyro_invert_horizontal_title">Inverser l’horizontale</string>
+    <string name="pref_gyro_invert_vertical_title">Inverser la verticale</string>
     <string name="pref_controls_summary">Position, taille et opacité des boutons.</string>
     <string name="gs_framerate_limit_summary">%s FPS</string>
     <string name="l10n_settings_audio_title">Audio</string>
@@ -122,6 +129,12 @@
     <string name="pref_utf8_plugins_empty">Aucun plugin n’est activé. Activez d’abord la traduction dans Mods.</string>
     <string name="pref_voice_subtitles_sync_title">Sous-titres jusqu’à la fin de la voix</string>
     <string name="pref_voice_subtitles_sync_summary">Garde le sous-titre d’une réplique parlée à l’écran jusqu’à la fin de la voix. Utile pour les traductions dont le texte est plus court que la voix anglaise. Les sous-titres doivent être activés dans les options du jeu.</string>
+    <string name="pref_dialogue_whole_words_title">Sujets en mots entiers</string>
+    <string name="pref_dialogue_whole_words_summary">Les sujets de dialogue ne sont reconnus qu’en mots entiers : « nord » ne correspond plus à « nordeste ». Les pluriels comme « nords » ont alors besoin d’une forme de mot.</string>
+    <string name="pref_dialogue_word_forms_title">Formes de mots des fichiers .top</string>
+    <string name="pref_dialogue_word_forms_summary">Les sujets de dialogue sont aussi reconnus dans les formes de mots listées par une traduction dans son fichier .top, par exemple « Nórdica » pour « Nord ».</string>
+    <string name="pref_dialogue_inner_topics_title">Sujets contenus dans d’autres</string>
+    <string name="pref_dialogue_inner_topics_summary">Un sujet plus long fait aussi découvrir les sujets qu’il contient, si la personne sait quelque chose à leur propos. Le lien reste celui du sujet le plus long.</string>
     <string name="game_settings_game_mechanics_title">Gameplay</string>
     <string name="game_settings_visuals_title">Graphismes</string>
     <string name="game_settings_shadows_title">Ombres</string>

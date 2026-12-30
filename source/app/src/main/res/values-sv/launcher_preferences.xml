@@ -105,6 +105,13 @@
     <string name="pref_omw050_controller_tooltips_summary">Verktygstips utan att trycka R3.</string>
     <string name="pref_omw051_controller_trigger_thresholds_title">Avtryckarkänslighet</string>
     <string name="pref_omw051_controller_trigger_thresholds_dialogtitle">Avtryckarkänslighet</string>
+    <string name="pref_gyro_enabled_title">Gyrosikte</string>
+    <string name="pref_gyro_enabled_summary">Vrid och luta enheten för att se dig omkring, tillsammans med spakar eller pekskärm. Av i menyer.</string>
+    <string name="pref_gyro_unavailable">Den här enheten har inget gyroskop.</string>
+    <string name="pref_gyro_horizontal_sensitivity_title">Horisontell känslighet</string>
+    <string name="pref_gyro_vertical_sensitivity_title">Vertikal känslighet</string>
+    <string name="pref_gyro_invert_horizontal_title">Invertera horisontellt</string>
+    <string name="pref_gyro_invert_vertical_title">Invertera vertikalt</string>
     <string name="pref_controls_summary">Position, storlek och opacitet för knapparna.</string>
     <string name="gs_framerate_limit_summary">%s FPS</string>
     <string name="l10n_settings_audio_title">Ljud</string>
@@ -122,6 +129,12 @@
     <string name="pref_utf8_plugins_empty">Inga plugins är aktiverade. Aktivera översättningen under Moddar först.</string>
     <string name="pref_voice_subtitles_sync_title">Undertexter tills rösten tystnar</string>
     <string name="pref_voice_subtitles_sync_summary">Låter undertexten till en talad replik stå kvar tills rösten tystnar. Hjälper vid översättningar vars text är kortare än den engelska rösten. Undertexter måste vara på i spelets inställningar.</string>
+    <string name="pref_dialogue_whole_words_title">Ämnen endast som hela ord</string>
+    <string name="pref_dialogue_whole_words_summary">Samtalsämnen hittas bara som hela ord: ”nord” matchar inte längre ”nordeste”. Pluralformer som ”nords” behöver då en ordform.</string>
+    <string name="pref_dialogue_word_forms_title">Ordformer från .top-filer</string>
+    <string name="pref_dialogue_word_forms_summary">Samtalsämnen hittas också i de ordformer som en översättning listar i sin .top-fil, till exempel ”Nórdica” för ”Nord”.</string>
+    <string name="pref_dialogue_inner_topics_title">Ämnen inuti ämnen</string>
+    <string name="pref_dialogue_inner_topics_summary">Ett längre ämne lär också ut de ämnen som det innehåller, om personen vet något om dem. Länken går fortfarande till det längsta ämnet.</string>
     <string name="game_settings_game_mechanics_title">Spelmekanik</string>
     <string name="game_settings_visuals_title">Grafik</string>
     <string name="game_settings_shadows_title">Skuggor</string>

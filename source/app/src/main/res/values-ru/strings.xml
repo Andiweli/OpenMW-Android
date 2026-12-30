@@ -312,6 +312,7 @@
     <string name="launcher_group_interface">Интерфейс</string>
     <string name="launcher_group_controls">Управление</string>
     <string name="launcher_group_onscreen">Экранные кнопки</string>
+    <string name="launcher_group_gyro">Гироскоп</string>
     <string name="launcher_group_sound">Звук</string>
     <string name="launcher_group_saves">Сохранения</string>
     <string name="launcher_group_language">Язык</string>

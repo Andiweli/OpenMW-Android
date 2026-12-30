@@ -305,6 +305,7 @@
     <string name="launcher_group_interface">인터페이스</string>
     <string name="launcher_group_controls">조작</string>
     <string name="launcher_group_onscreen">화면 버튼 배치</string>
+    <string name="launcher_group_gyro">자이로스코프</string>
     <string name="launcher_group_sound">소리 옵션</string>
     <string name="launcher_group_saves">세이브</string>
     <string name="launcher_group_language">언어</string>

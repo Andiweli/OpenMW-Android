@@ -209,6 +209,9 @@ class MainActivity : AppCompatActivity() {
         migrateOpenMw050SettingsPreferences()
         migrateOpenMw051SettingsPreferences()
         migrateOpenMw051GroundcoverPreferences()
+        GyroSettings.importOnce(prefs) { key ->
+            readOpenMwSetting(File(Constants.USER_CONFIG, "settings.cfg"), GyroSettings.SECTION, key)
+        }
 
         gameFilesSetup = ui.fragments.GameFilesSetup(this) { refreshHome() }
         showHome()
@@ -2206,6 +2209,11 @@ class MainActivity : AppCompatActivity() {
             )
         )
 
+        val gyro = GyroSettings.engineSettings(prefs) { key ->
+            readOpenMwSetting(settingsFile, GyroSettings.SECTION, key)
+        }
+        updateSettingsSection(settingsFile, GyroSettings.SECTION, gyro)
+
         updateSettingsSection(
             settingsFile,
             "Sound",
@@ -2236,6 +2244,7 @@ class MainActivity : AppCompatActivity() {
                 "controllerMenus=$controllerMenus, " +
                 "controllerTrigger=$triggerPress/$triggerRelease, " +
                 "controllerTooltips=$controllerTooltips, " +
+                "gyro=$gyro, " +
                 "doppler=${if (dopplerEnabled) "0.25" else "0.0"}, " +
                 "cameraListener=$cameraListener, " +
                 "groundcoverEnabled=$groundcoverEnabled, " +

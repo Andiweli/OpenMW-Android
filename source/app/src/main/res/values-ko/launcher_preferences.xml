@@ -105,6 +105,13 @@
     <string name="pref_omw050_controller_tooltips_summary">R3을 누르지 않아도 도움말을 표시합니다.</string>
     <string name="pref_omw051_controller_trigger_thresholds_title">트리거 감도</string>
     <string name="pref_omw051_controller_trigger_thresholds_dialogtitle">트리거 감도</string>
+    <string name="pref_gyro_enabled_title">자이로 조준</string>
+    <string name="pref_gyro_enabled_summary">기기를 돌리고 기울여 주위를 둘러봅니다. 스틱이나 터치와 함께 사용할 수 있으며 메뉴에서는 꺼집니다.</string>
+    <string name="pref_gyro_unavailable">이 기기에는 자이로스코프가 없습니다.</string>
+    <string name="pref_gyro_horizontal_sensitivity_title">가로 감도</string>
+    <string name="pref_gyro_vertical_sensitivity_title">세로 감도</string>
+    <string name="pref_gyro_invert_horizontal_title">가로 반전</string>
+    <string name="pref_gyro_invert_vertical_title">세로 반전</string>
     <string name="pref_controls_summary">화면 버튼의 위치, 크기 및 투명도를 조절합니다.</string>
     <string name="gs_framerate_limit_summary">%s FPS</string>
     <string name="l10n_settings_audio_title">오디오</string>
@@ -122,6 +129,12 @@
     <string name="pref_utf8_plugins_empty">활성화된 플러그인이 없습니다. 먼저 모드에서 번역을 활성화하세요.</string>
     <string name="pref_voice_subtitles_sync_title">음성이 끝날 때까지 자막 표시</string>
     <string name="pref_voice_subtitles_sync_summary">음성 대사의 자막을 음성이 끝날 때까지 화면에 표시합니다. 영어 음성보다 텍스트가 짧은 번역에 유용합니다. 게임 옵션에서 자막을 켜야 합니다.</string>
+    <string name="pref_dialogue_whole_words_title">주제를 단어 전체로만 인식</string>
+    <string name="pref_dialogue_whole_words_summary">대화 주제를 단어 전체가 일치할 때만 찾습니다. “nord”가 더 이상 “nordeste”와 일치하지 않습니다. “nords” 같은 복수형에는 단어 형태가 필요합니다. 한국어 주제에는 영향을 주지 않습니다.</string>
+    <string name="pref_dialogue_word_forms_title">.top 파일의 단어 형태</string>
+    <string name="pref_dialogue_word_forms_summary">번역이 .top 파일에 나열한 단어 형태로도 대화 주제를 찾습니다(예: “Nord”의 “Nórdica”). 한국어 주제에는 영향을 주지 않습니다.</string>
+    <string name="pref_dialogue_inner_topics_title">주제 안의 주제</string>
+    <string name="pref_dialogue_inner_topics_summary">긴 주제에 포함된 주제도 대화 상대가 아는 내용이 있으면 함께 알게 됩니다. 링크는 가장 긴 주제에 연결됩니다.</string>
     <string name="game_settings_game_mechanics_title">게임플레이</string>
     <string name="game_settings_visuals_title">화면</string>
     <string name="game_settings_shadows_title">그림자</string>

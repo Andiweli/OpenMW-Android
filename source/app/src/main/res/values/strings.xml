@@ -415,6 +415,7 @@ OpenMW by the OpenMW Team since 2008</string>
     <string name="launcher_group_interface">Interface</string>
     <string name="launcher_group_controls">Controls</string>
     <string name="launcher_group_onscreen">On-screen layout</string>
+    <string name="launcher_group_gyro">Gyroscope</string>
     <string name="launcher_group_sound">Sound options</string>
     <string name="launcher_group_saves">Saves</string>
     <string name="launcher_group_language">Language</string>

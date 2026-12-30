@@ -312,6 +312,7 @@
     <string name="launcher_group_interface">Interface</string>
     <string name="launcher_group_controls">Steuerung</string>
     <string name="launcher_group_onscreen">On-Screen Layout</string>
+    <string name="launcher_group_gyro">Gyroskop</string>
     <string name="launcher_group_sound">Ton-Optionen</string>
     <string name="launcher_group_saves">Spielstände</string>
     <string name="launcher_group_language">Sprache</string>

@@ -153,6 +153,7 @@ class GameActivity : SDLActivity() {
         // that stay while the voice plays (apply-android-voice-subtitles.py).
         Os.setenv("OPENMW_UTF8_CONTENT_FILES", KoreanSupport.utf8PluginsEnv(prefs!!), true)
         Os.setenv("OPENMW_SYNC_VOICE_SUBTITLES", KoreanSupport.voiceSyncEnv(prefs!!), true)
+        DialogueOptions.environment(prefs!!).forEach { (name, value) -> Os.setenv(name, value, true) }
         //Os.setenv("OSG_NOTIFY_LEVEL", "FATAL", true) //hide osg errors for now, gl4es bug.
         
         val envline: String = PreferenceManager.getDefaultSharedPreferences(this).getString("envLine", "").toString()
