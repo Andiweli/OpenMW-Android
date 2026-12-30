@@ -53,6 +53,11 @@ if [[ ! -f "$STOCK/CMakeLists.txt" ]]; then
     mkdir -p "$STOCK"; tar -xzf "$TARBALL" -C "$STOCK" --strip-components=1
 fi
 
+LUAJIT="$(sed -n 's/^set(LUAJIT_VERSION \(.*\))/\1/p' "$BS/CMakeLists.txt")"
+[[ "$(cat "$P/lib/luajit-commit.txt" 2>/dev/null)" == "$LUAJIT" ]] || {
+    echo "ERROR: LuaJIT in $P is not version $LUAJIT." >&2
+    echo "       Run first: wsl bash tools/build-luajit-052.sh" >&2; exit 72; }
+
 echo "==> Applying the Android patches"
 rm -rf "$W/patched"; cp -r "$STOCK" "$W/patched"; rm -rf "$W/patched/.git"
 bash "$BS/patches/openmw052/apply-all.sh" "$W/patched"

@@ -95,6 +95,16 @@ libraries (`buildscripts/prefix/arm64`) and the NDK r26b are the 0.51 ones and
 are copied once. The 0.51 build tree and `buildscripts/patches/openmw051-final`
 stay unchanged (the 0.51 tools still work on them).
 
+LuaJIT is the exception: it was raised from April 2023 to November 2026
+(`LUAJIT_VERSION` in `buildscripts/CMakeLists.txt`, patches in
+`buildscripts/patches/luajit`). After a change run
+`wsl bash tools/build-luajit-052.sh` (under a minute), then
+`tools\build-openmw-052.ps1`, which stops if the prefix holds another version. The
+old version found no memory for compiled scripts close enough to the 100 MB
+`libopenmw.so`, tried again all the time, and mostly ran scripts interpreted. The new one
+always compiles them. As on a desktop, compiled loops do not count towards
+`[Lua] instruction limit per call` (only used with `lua profiler = true`).
+
 ## Native engine patches
 
 Engine changes are Python patchers in `buildscripts/patches/openmw052/` (exact
