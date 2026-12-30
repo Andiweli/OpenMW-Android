@@ -39,7 +39,7 @@ owner keeps it locally as `E:\Development\Android\OpenMW\OpenMW-Android`.
 
 `app/build.gradle`: `openMwVersionCode` / `openMwAndroidVersionName`
 (lines ~11–12) **and** the identity check (lines ~149–151) must match, e.g.
-`5202` / `0.52.0-2`. Bump the version when a released version gets new
+`5203` / `0.52.0-3`. Bump the version when a released version gets new
 changes.
 
 ## Build gate (`verifyOpenMwPayload` in app/build.gradle)
@@ -239,6 +239,20 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   new engine code: never remove entries from `osg::State`'s uniform map; call
   `registerLeaves()` when filling `StateGraph::_leaves` directly; a culling set
   below a transform holds valid planes only where its mask is set.
+- Patch `apply-android-gyro.py` (0.52.0-3, issue #38), host test
+  `tools/tests/run-gyro-tests.py`: OpenMW's own gyro aiming. It turned both axes
+  the wrong way round on devices whose natural orientation is landscape
+  (ROTATION_0/180), and the sensor kept running in the background. Launcher:
+  Controls > Gyroscope, `ui/activity/GyroSettings.kt` writes `[Input]` in
+  settings.cfg. SDL 2.0.22 has no gyro of Bluetooth controllers on Android.
+- Patch `apply-android-dialogue-keywords.py` (0.52.0-3, issues #39, #40, #42,
+  #43), docs `tools/DIALOGUE-KEYWORDS.md`, host test
+  `tools/tests/run-dialogue-keywords-tests.py` (`--before` compares with an older
+  tree): case folding beyond ASCII in the topic search (`lettercase.hpp`, always
+  on, same length in UTF-8 only), and three options, off by default:
+  `OPENMW_DIALOGUE_WHOLE_WORDS`, `_WORD_FORMS`, `_INNER_TOPICS`
+  (`ui/activity/DialogueOptions.kt`, Game settings > Advanced > Language).
+  Edits the code of Patch 53, so it must come after it.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private
@@ -339,6 +353,33 @@ stick / free / fixed), `RightLook.kt` (right stick or swipe area). Layout editor
 purpose – the owner wants it that way.
 
 ## Performance notes (Retroid Pocket Flip 2 / Adreno 650)
+
+PRs #34-#37 in 0.52.0-3 (30.12.2026, average of two rounds, "without" is 0.52.0-3 with
+only the five issues). Post-processing off, 1080p:
+
+| View (fps) | without | with |
+|---|---|---|
+| Seyda Neen water | 48.0 | 51.4 |
+| Balmora day | 56.8 | 60.0 |
+| Seyda Neen sunset | 51.5 | 56.2 |
+| Vivec | 45.8 | 59.6 |
+| Underwater | 46.8 | 49.0 |
+| Balmora night | 52.1 | 60.0 |
+| Seyda Neen rain | 37.5 | 39.9 |
+| Balmora temple | 60 | 60 |
+
+- OMWFX at 1080p: +2 to +19 % outdoors. Graphics memory 30-45 MB less with
+  post-processing off (direct drawing), the same with OMWFX.
+- `cellbench` (960x540, OMWFX): time lost in long frames 773 -> 486 ms (three runs
+  without, two with), longest hitch 131-211 -> 82-139 ms.
+- The launcher's "no shaders" leaves `[Post Processing] enabled` as it is. For tests
+  without post-processing set it to `false`, or PR #34 does nothing.
+- Uneven frame times in the game do not mean uneven pictures. With the prefetch of PR
+  #37, 7-11 % of the frames at the Seyda Neen water (1080p, OMWFX) took over 25 ms in
+  the game instead of 0.4 %. `dumpsys SurfaceFlinger --latency` shows no difference on
+  the display: 25-26 % of the pictures stay for two refreshes (29-34 % without the
+  PRs), 0.1 % longer. `OPENMW_ANDROID_PREFETCH=0` makes the times even, but costs 10 %
+  fps in rain and 5 % in Vivec at 50 % render scale (one or two runs), so it stays on.
 
 0.52.0-2 against 0.52.0-1 (27.12.2026, same setup as below, average of two runs):
 

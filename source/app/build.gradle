@@ -8,8 +8,8 @@ apply plugin: 'kotlin-android'
  * calibrated OMWFX chain together behind one build-time verification gate.
  */
 
-def openMwVersionCode = 5202
-def openMwAndroidVersionName = '0.52.0-2'
+def openMwVersionCode = 5203
+def openMwAndroidVersionName = '0.52.0-3'
 def versionFile = new File(
         project.rootDir,
         'app/src/main/assets/libopenmw/resources/version'
@@ -188,9 +188,9 @@ tasks.register('verifyOpenMwPayload') {
             )
         }
 
-        if (openMwVersionCode != 5202 || calculateVersion() != '0.52.0-2') {
+        if (openMwVersionCode != 5203 || calculateVersion() != '0.52.0-3') {
             throw new GradleException(
-                    'OpenMW Android release identity must be versionName 0.52.0-2 and versionCode 5202.'
+                    'OpenMW Android release identity must be versionName 0.52.0-3 and versionCode 5203.'
             )
         }
 
