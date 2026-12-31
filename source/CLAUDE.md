@@ -253,6 +253,12 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   `OPENMW_DIALOGUE_WHOLE_WORDS`, `_WORD_FORMS`, `_INNER_TOPICS`
   (`ui/activity/DialogueOptions.kt`, Game settings > Advanced > Language).
   Edits the code of Patch 53, so it must come after it.
+- `apply-android-still-shadows.py`: while the camera and everything within 1500 units
+  of the player stand still, the shadow map is drawn in every second frame.
+  `World::moveObject`, `World::rotateObject` and `CharacterController::update` report
+  motion (`shadowmotion.hpp`). Do not relax this: a moving body on an older map is
+  shaded by itself, and its back flickers. Objects that only move inside their own
+  model (NIF animation) are not reported. `OPENMW_ANDROID_STILL_SHADOWS=0`.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private
