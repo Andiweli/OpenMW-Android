@@ -30,6 +30,7 @@
             android:configChanges="keyboardHidden|orientation|screenSize"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
             android:screenOrientation="fullUser">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -39,10 +40,13 @@
 
         <!-- GameActivity kills the process in onDestroy(), so it must handle every
              configuration change itself; a recreation would end the running game
-             without saving (e.g. keyboard connected, dark mode, split screen). -->
+             without saving (e.g. keyboard connected, dark mode, split screen).
+             singleTask: the engine runs once per process, so starting the game again
+             always leads back to the running one. -->
         <activity
             android:name="ui.activity.GameActivity"
             android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale"
+            android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
             android:theme="@style/Theme.AppCompat.FullScreen"
             android:windowSoftInputMode="adjustNothing" />

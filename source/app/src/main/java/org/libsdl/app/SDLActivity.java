@@ -2332,8 +2332,6 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         Log.v("SDL", "surfaceCreated()");
         SDLActivity.onNativeSurfaceCreated();
         holder.setType(SurfaceHolder.SURFACE_TYPE_GPU);
-
-        SDLActivity.omwSurfaceRecreated();
     }
 
     // Called when we lose the surface
@@ -2346,9 +2344,9 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         SDLActivity.handleNativeState();
 
         mIsSurfaceReady = false;
-        SDLActivity.onNativeSurfaceDestroyed();
-
+        // OPENMW_ANDROID_052_SURFACE_LIFECYCLE: before SDL destroys the EGL surface.
         SDLActivity.omwSurfaceDestroyed();
+        SDLActivity.onNativeSurfaceDestroyed();
     }
 
     // Called when the surface is resized
@@ -2454,6 +2452,8 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
 
         /* If the surface has been previously destroyed by onNativeSurfaceDestroyed, recreate it here */
         SDLActivity.onNativeSurfaceChanged();
+        // OPENMW_ANDROID_052_SURFACE_LIFECYCLE: after SDL has created the EGL surface.
+        SDLActivity.omwSurfaceRecreated();
 
         /* Surface is ready */
         mIsSurfaceReady = true;

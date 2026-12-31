@@ -258,6 +258,7 @@ class GameActivity : SDLActivity() {
     }
 
     public override fun onCreate(savedInstanceState: Bundle?) {
+        MainActivity.gameLaunched = true
         // Before SDL starts, so the first controller event already sees it.
         SDLActivity.sHandheldMode = PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean(Constants.HANDHELD_MODE, false)

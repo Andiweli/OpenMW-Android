@@ -355,6 +355,18 @@ link the helper shader objects, so all light/view helpers are inlined. New:
     recharge four times a second, the HUD boxes move only with the sneak icon, skills
     and attributes are compared in every 8th frame while no menu is open.
 
+- `apply-android-surface-lifecycle.py` with `androidsurface.hpp`: Home and the return,
+  also while the game loads. `SDLActivity.java` belongs to it.
+  - Never release the GL context for a pause. Without a context every GL call is
+    ignored, but OSG takes the data for uploaded and never sends it again (black or
+    missing ground, "Error attaching FBO" in the log). The context stays bound to the
+    old surface, `RebindCallback` binds it to the new one in the thread that draws.
+  - `Engine::frame()` does not draw in the background. Loops outside of it must not draw
+    without a surface either. While the game loads ask `AndroidSurface::isAvailable()`,
+    because `WindowManager::isWindowVisible()` only follows after the loading.
+  - Order in `SDLActivity.java`: `omwSurfaceDestroyed()` before
+    `onNativeSurfaceDestroyed()`, `omwSurfaceRecreated()` after `onNativeSurfaceChanged()`.
+
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private
 copy; the launcher restores them from the APK at every start, and the built-in Lua
@@ -442,8 +454,11 @@ settings of existing users survive the update.
   start screen while the game is prepared (at least 2 s); touch or any key
   opens the launcher, the key's release is swallowed. While it is on, a dynamic
   app shortcut "Open launcher" (`ACTION_OPEN_LAUNCHER`, CLEAR_TOP + SINGLE_TOP)
-  exists; with the game already running it just returns to the game, because
-  launcher and game share one process.
+  exists; with the game already running it just returns to the game.
+- Launcher and game share one process and the engine can only start once in it.
+  `GameActivity` is `singleTask`, and a `MainActivity` that finds `gameLaunched`
+  set only brings the game back (`returnToGame()`). Android opens such a second
+  launcher when the app was first started without its icon.
 
 ## Touch controls
 

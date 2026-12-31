@@ -124,11 +124,11 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // The "Open launcher" shortcut while the game runs in this process: the
-        // launcher cannot run next to the game, so just return to the game.
-        if (intent?.action == ACTION_OPEN_LAUNCHER && gameLaunched) {
-            Log.i(TAG, "Open launcher shortcut: the game is running, returning to it.")
-            finish()
+        // The launcher cannot run next to the game. Android opens it on top of the game
+        // when the app was not started with its icon at first (Android Studio, "Open"
+        // after the installation, a frontend) or with the "Open launcher" shortcut.
+        if (gameLaunched) {
+            returnToGame()
             return
         }
 
@@ -729,6 +729,12 @@ class MainActivity : AppCompatActivity() {
         if (launchInProgress)
             return
 
+        // Another launcher window has started the game; do not rewrite its config files.
+        if (gameLaunched) {
+            returnToGame()
+            return
+        }
+
         // Saves and settings are still being moved from the legacy /omw folder;
         // its progress dialog is visible, the user can start the game afterwards.
         if (MyApp.app.isLegacyUserStorageMigrationRunning()) {
@@ -848,6 +854,13 @@ class MainActivity : AppCompatActivity() {
         val intent = Intent(this@MainActivity, GameActivity::class.java)
         startActivity(intent)
         gameLaunched = true
+        finish()
+    }
+
+    /** GameActivity is singleTask: this brings the running game to the front. */
+    private fun returnToGame() {
+        Log.i(TAG, "The game is running, returning to it.")
+        startActivity(Intent(this, GameActivity::class.java))
         finish()
     }
 
@@ -3025,7 +3038,8 @@ class MainActivity : AppCompatActivity() {
         // Minimum time the start screen is shown, so there is time to touch it.
         private const val SKIP_GUI_MIN_VISIBLE_MS = 2000L
         // GameActivity ends the process when it closes, so this stays true while the game runs.
-        private var gameLaunched = false
+        // GameActivity sets it as well: Android can restore it without the launcher.
+        internal var gameLaunched = false
 
         // v11.x shared custom-resolution state. MouseCursor and GameActivity
         // both reference these fields, so they must remain in this companion.
