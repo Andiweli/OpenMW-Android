@@ -15,7 +15,7 @@ grep -Eq 'set\(OPENMW_VERSION_MINOR[[:space:]]+52\)' "$SRC/CMakeLists.txt" || {
     echo "ERROR: $SRC is not OpenMW 0.52" >&2; exit 1; }
 
 # Marker of the last patch in the list below.
-if grep -q OPENMW_ANDROID_052_SURFACE_LIFECYCLE "$SRC/apps/openmw/engine.cpp"; then
+if grep -q OPENMW_ANDROID_052_EXP_FOG_GUARD "$SRC/files/shaders/compatibility/fog.glsl"; then
     echo "OpenMW 0.52 Android patch chain: already applied"; exit 0
 fi
 export PYTHONDONTWRITEBYTECODE=1
@@ -85,6 +85,7 @@ PATCHERS=(
     apply-android-shared-scripts        # all actors share the code of a Lua script
     apply-android-frame-chores          # recharging, sneak icon, skill display
     apply-android-surface-lifecycle     # Home button while the game loads
+    apply-android-exp-fog-guard         # exponential fog not below zero on Mali (issue #45)
 )
 for NAME in "${PATCHERS[@]}"; do
     python3 "$DIR/$NAME.py" "$SRC" > "$LOG" 2>&1 || {

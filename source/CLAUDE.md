@@ -366,6 +366,11 @@ link the helper shader objects, so all light/view helpers are inlined. New:
     because `WindowManager::isWindowVisible()` only follows after the loading.
   - Order in `SDLActivity.java`: `omwSurfaceDestroyed()` before
     `onNativeSurfaceDestroyed()`, `omwSurfaceRecreated()` after `onNativeSurfaceChanged()`.
+- `apply-android-exp-fog-guard.py` (issue #45): on a Mali-G610 everything near the
+  camera turned black with Exponential Fog, as if the `max(0.0, ...)` inside the
+  `exp()` were missing. The formula in `fog.glsl` and its copy for post-processing
+  shaders (`components/fx/pass.cpp`) no longer rely on it. Leaving the `max()` out on
+  an Adreno gives the picture of the report.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private
