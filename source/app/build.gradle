@@ -490,6 +490,14 @@ tasks.register('verifyOpenMwPayload') {
             )
         }
 
+        // OPENMW_ANDROID_052_EXP_FOG_GUARD_BUILD_GATE (issue #45)
+        def fogShader = file('src/main/assets/libopenmw/resources/shaders/compatibility/fog.glsl').getText('UTF-8')
+        if (!fogShader.contains('OPENMW_ANDROID_052_EXP_FOG_GUARD') || fogShader.contains('exp(-2.0 * max(')) {
+            throw new GradleException(
+                    'fog.glsl must keep the exponential fog at zero near the camera (issue #45).'
+            )
+        }
+
         def runtimePatcher = new File(project.rootDir, 'buildscripts/patches/openmw052/apply-android-runtime-baseline.py')
         def runtimePatcherText = runtimePatcher.isFile() ? runtimePatcher.getText('UTF-8') : ''
         if (!runtimePatcherText.contains('OPENMW_ANDROID_052_CPU_SUN_OCCLUSION') ||
