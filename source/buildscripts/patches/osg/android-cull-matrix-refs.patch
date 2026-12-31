@@ -1,0 +1,160 @@
+Fewer and cheaper reference counts for the matrices of the cull. The matrix stack moves
+its pointers instead of copying them, and the counts of matrices and drawables in the
+render leaves are changed without full memory barriers. The leaves get to the draw thread
+through a lock, which orders the memory.
+
+--- a/include/OpenThreads/Atomic
++++ b/include/OpenThreads/Atomic
+@@ -42,6 +42,10 @@
+     _OPENTHREADS_ATOMIC_INLINE unsigned XOR(unsigned value);
+     _OPENTHREADS_ATOMIC_INLINE unsigned exchange(unsigned value = 0);
+     _OPENTHREADS_ATOMIC_INLINE operator unsigned() const;
++    /** Orders no other memory accesses.*/
++    unsigned incrementRelaxed() { return _value.fetch_add(1, std::memory_order_relaxed) + 1; }
++    /** Orders only the accesses before it. The one who reaches 0 needs an acquire fence before the object is destroyed.*/
++    unsigned decrementRelease() { return _value.fetch_sub(1, std::memory_order_release) - 1; }
+  private:
+
+     Atomic(const Atomic&);
+--- a/include/osg/Referenced
++++ b/include/osg/Referenced
+@@ -85,6 +85,10 @@
+             is no longer referenced and is automatically deleted.*/
+         inline int unref() const;
+
++        /** ref() and unref() without full memory barriers. Only for objects that get to other threads through a lock.*/
++        inline void refRelaxed() const;
++        inline void unrefRelaxed() const;
++
+         /** Decrement the reference count by one, indicating that
+             a pointer to this object is no longer referencing it.  However, do
+             not delete it, even if ref count goes to 0.  Warning, unref_nodelete()
+@@ -203,6 +207,28 @@
+     return newRef;
+ }
+
++inline void Referenced::refRelaxed() const
++{
++#if defined(_OSG_REFERENCED_USE_ATOMIC_OPERATIONS)
++    _refCount.incrementRelaxed();
++#else
++    ref();
++#endif
++}
++
++inline void Referenced::unrefRelaxed() const
++{
++#if defined(_OSG_REFERENCED_USE_ATOMIC_OPERATIONS)
++    if (_refCount.decrementRelease()==0)
++    {
++        std::atomic_thread_fence(std::memory_order_acquire);
++        signalObserversAndDelete(true,true);
++    }
++#else
++    unref();
++#endif
++}
++
+ // intrusive_ptr_add_ref and intrusive_ptr_release allow
+ // use of osg Referenced classes with boost::intrusive_ptr
+ inline void intrusive_ptr_add_ref(Referenced* p) { p->ref(); }
+--- a/include/osg/fast_back_stack
++++ b/include/osg/fast_back_stack
+@@ -14,6 +14,7 @@
+ #ifndef OSG_FAST_BACK_STACK
+ #define OSG_FAST_BACK_STACK 1
+
++#include <utility>
+ #include <vector>
+
+ namespace osg {
+@@ -74,13 +75,20 @@
+             ++_size;
+         }
+
++        inline void push_back(T&& value)
++        {
++            if (_size>0) _stack.push_back(std::move(_value));
++            _value = std::move(value);
++            ++_size;
++        }
++
+         inline void pop_back()
+         {
+             if (_size>0)
+             {
+                 if (!_stack.empty())
+                 {
+-                    _value = _stack.back();
++                    _value = std::move(_stack.back());
+                     _stack.pop_back();
+                 }
+                 --_size;
+--- a/include/osg/ref_ptr
++++ b/include/osg/ref_ptr
+@@ -141,6 +141,16 @@
+
+         void swap(ref_ptr& rp) { T* tmp=_ptr; _ptr=rp._ptr; rp._ptr=tmp; }
+
++        /** Assignment with Referenced::refRelaxed() and unrefRelaxed().*/
++        void assignRelaxed(T* ptr)
++        {
++            if (_ptr==ptr) return;
++            T* tmp_ptr = _ptr;
++            _ptr = ptr;
++            if (_ptr) _ptr->refRelaxed();
++            if (tmp_ptr) tmp_ptr->unrefRelaxed();
++        }
++
+     private:
+
+         template<class Other> void assign(const ref_ptr<Other>& rp)
+--- a/include/osgUtil/RenderLeaf
++++ b/include/osgUtil/RenderLeaf
+@@ -51,9 +51,9 @@
+         inline void set(osg::Drawable* drawable,osg::RefMatrix* projection,osg::RefMatrix* modelview, float depth=0.0f, unsigned int traversalOrderNumber=0)
+         {
+             _parent = 0;
+-            _drawable = drawable;
+-            _projection = projection;
+-            _modelview = modelview;
++            _drawable.assignRelaxed(drawable);
++            _projection.assignRelaxed(projection);
++            _modelview.assignRelaxed(modelview);
+             _depth = depth;
+             _dynamic = (drawable->getDataVariance()==osg::Object::DYNAMIC);
+             _traversalOrderNumber = traversalOrderNumber;
+@@ -62,9 +62,9 @@
+         inline void reset()
+         {
+             _parent = 0;
+-            _drawable = 0;
+-            _projection = 0;
+-            _modelview = 0;
++            _drawable.assignRelaxed(0);
++            _projection.assignRelaxed(0);
++            _modelview.assignRelaxed(0);
+             _depth = 0.0f;
+             _dynamic = false;
+             _traversalOrderNumber = 0;
+--- a/src/osg/CullStack.cpp
++++ b/src/osg/CullStack.cpp
+@@ -221,7 +221,9 @@
+ {
+     osg::RefMatrix* originalModelView = _modelviewStack.empty() ? 0 : _modelviewStack.back().get();
+
+-    _modelviewStack.push_back(matrix);
++    osg::ref_ptr<osg::RefMatrix> counted;
++    counted.assignRelaxed(matrix);
++    _modelviewStack.push_back(std::move(counted));
+
+     pushCullingSet(inheritMask);
+
+@@ -269,6 +271,7 @@
+
+ void CullStack::popModelViewMatrix()
+ {
++    if (!_modelviewStack.empty()) _modelviewStack.back().assignRelaxed(0);
+     _modelviewStack.pop_back();
+
+     _referenceViewPoints.pop_back();
