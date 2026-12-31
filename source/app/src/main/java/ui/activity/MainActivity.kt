@@ -1431,7 +1431,13 @@ class MainActivity : AppCompatActivity() {
             "shaders/lib/core/vertex.h.glsl",
             "shaders/lib/core/fragment.h.glsl",
             "shaders/lib/light/bindings-legacy.glsl",
-            "shaders/lib/light/util.glsl"
+            "shaders/lib/light/util.glsl",
+            // OPENMW_ANDROID_052_LUA_SCRIPT_SYNC: built-in Lua scripts changed by
+            // apply-android-idle-scripts.py. Mods keep their own versions, because
+            // those are in the data folders of the mods.
+            "vfs/scripts/omw/input/smoothmovement.lua",
+            "vfs/scripts/omw/mechanics/animationcontroller.lua",
+            "vfs/scripts/omw/music/actor.lua"
         )
 
         coreRelativePaths.forEach { relativePath ->

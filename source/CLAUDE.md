@@ -341,7 +341,13 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   - `apply-android-idle-scripts.py`: an `onUpdate` handler that returns
     `'skipUpdates', n` rests for n updates (n < 0: for good). Only the built-in
     `animationcontroller.lua` and `music/actor.lua` use it; combat music can start
-    up to 5 frames later. Input actions without a binding are skipped.
+    up to 5 frames later. Input actions without a binding are skipped. The three
+    changed scripts (`input/smoothmovement.lua`, `mechanics/animationcontroller.lua`,
+    `music/actor.lua` in `resources/vfs/scripts/omw`) are in the launcher's list that
+    is restored at every start (`syncAndroidShaderCompatibilityResources`), because an
+    app update with the same OpenMW version does not renew them. Only our `resources`
+    folder is written, mods override these scripts from their own data folders.
+    `build.gradle` checks both; a further changed script must be added in both places.
   - `apply-android-shared-scripts.py`: a script is compiled once and every sandbox
     gets a closure of it, so LuaJIT compiles its functions once for all actors.
     Nothing may be put in front of that function: a local variable there would be shared.
@@ -351,7 +357,8 @@ link the helper shader objects, so all light/view helpers are inlined. New:
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private
-copy; the launcher restores them from the APK at every start.
+copy; the launcher restores them from the APK at every start, and the built-in Lua
+scripts changed for Android as well.
 
 Clustered lighting needs GLSL 430 and stays off on Android.
 

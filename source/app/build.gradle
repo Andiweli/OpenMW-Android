@@ -43,6 +43,9 @@ def requiredOpenMwPayload = [
         file('src/main/assets/libopenmw/resources/shaders/compatibility/debug.vert'),
         file('src/main/assets/libopenmw/resources/shaders/compatibility/debug.frag'),
         file('src/main/assets/libopenmw/resources/vfs/shaders/adjustments.omwfx'),
+        file('src/main/assets/libopenmw/resources/vfs/scripts/omw/input/smoothmovement.lua'),
+        file('src/main/assets/libopenmw/resources/vfs/scripts/omw/mechanics/animationcontroller.lua'),
+        file('src/main/assets/libopenmw/resources/vfs/scripts/omw/music/actor.lua'),
         file('src/main/assets/android_omwfx/android_optics_051.omwfx'),
         file('src/main/assets/libopenmw/openmw/defaults.bin'),
         file('src/main/assets/libopenmw/openmw/openmw.base.cfg'),
@@ -197,6 +200,20 @@ tasks.register('verifyOpenMwPayload') {
         }
 
         def launcherMainActivity = file('src/main/java/ui/activity/MainActivity.kt').getText('UTF-8')
+        // The Lua scripts changed for Android must carry the change and be in the
+        // launcher's list, or users who update keep the old ones.
+        def androidLuaScripts = ['input/smoothmovement.lua', 'mechanics/animationcontroller.lua', 'music/actor.lua']
+        androidLuaScripts.each { script ->
+            if (!file("src/main/assets/libopenmw/resources/vfs/scripts/omw/${script}").getText('UTF-8')
+                            .contains('OPENMW_ANDROID_052_IDLE_SCRIPTS') ||
+                    !launcherMainActivity.contains("\"vfs/scripts/omw/${script}\"")) {
+                throw new GradleException(
+                        "OpenMW 0.52 Android: ${script} is not the Android version or is missing in " +
+                        'syncAndroidShaderCompatibilityResources (MainActivity.kt).'
+                )
+            }
+        }
+
         // OPENMW_ANDROID_052_GRAZING_SHADOW_LAUNCHER_SYNC_BUILD_GATE_V2
         if (!launcherMainActivity.contains('"shaders/compatibility/shadows_vertex.glsl"') ||
                 !launcherMainActivity.contains('OPENMW_ANDROID_052_GRAZING_SHADOW_PAIR_SYNC_V2')) {
