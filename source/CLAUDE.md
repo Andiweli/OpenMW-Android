@@ -39,7 +39,7 @@ owner keeps it locally as `E:\Development\Android\OpenMW\OpenMW-Android`.
 
 `app/build.gradle`: `openMwVersionCode` / `openMwAndroidVersionName`
 (lines ~11–12) **and** the identity check (lines ~149–151) must match, e.g.
-`5203` / `0.52.0-3`. Bump the version when a released version gets new
+`5204` / `0.52.0-4`. Bump the version when a released version gets new
 changes.
 
 ## Build gate (`verifyOpenMwPayload` in app/build.gradle)
