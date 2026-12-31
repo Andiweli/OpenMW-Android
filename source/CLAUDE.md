@@ -253,6 +253,23 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   `OPENMW_DIALOGUE_WHOLE_WORDS`, `_WORD_FORMS`, `_INNER_TOPICS`
   (`ui/activity/DialogueOptions.kt`, Game settings > Advanced > Language).
   Edits the code of Patch 53, so it must come after it.
+- Three patches for less GPU work, same picture:
+  - `apply-android-opaque-casters.py`: shadow casters without an alpha test have
+    their own program (`shadowcasting_opaque.vert/.frag`, no `discard`). Both files
+    are in the launcher's list of shaders that it restores at every start
+    (`syncAndroidShaderCompatibilityResources`), because an app update with the
+    same OpenMW version does not renew the user's resources folder. Without them
+    the engine logs "Failed to open shader" and draws as before. The position must
+    stay the same as in `shadowcasting.vert`. `OPENMW_ANDROID_OPAQUE_CASTERS=0`.
+  - `apply-android-shadow-filter-math.py` (shader only): fewer operations per pixel
+    in `shadows_fragment.glsl`. Edits the code of
+    `apply-android-shadow-filter-steps.py`, so it must come after it.
+  - `apply-android-triangle-order.py` with `triangleorder.hpp`: opaque NIF shapes and
+    the terrain list their triangles so that the GPU reuses shaded vertices. Runs
+    once while a model is loaded, about 0.2 us per triangle on a PC. Vertices keep
+    their numbers. A shape is left alone if triangles that lie on each other would
+    change places. A model that gets blending after loading must be excluded in
+    `orderTriangles`, like the sky. `OPENMW_ANDROID_TRIANGLE_ORDER=0`.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private

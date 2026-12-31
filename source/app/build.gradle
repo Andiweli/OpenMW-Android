@@ -34,6 +34,8 @@ def requiredOpenMwPayload = [
         file('src/main/assets/libopenmw/resources/version'),
         file('src/main/assets/libopenmw/resources/shaders/compatibility/fullscreen_tri.vert'),
         file('src/main/assets/libopenmw/resources/shaders/compatibility/shadowcasting.vert'),
+        file('src/main/assets/libopenmw/resources/shaders/compatibility/shadowcasting_opaque.vert'),
+        file('src/main/assets/libopenmw/resources/shaders/compatibility/shadowcasting_opaque.frag'),
         file('src/main/assets/libopenmw/resources/shaders/compatibility/shadows_vertex.glsl'),
         file('src/main/assets/libopenmw/resources/shaders/compatibility/shadows_fragment.glsl'),
         file('src/main/assets/libopenmw/resources/shaders/compatibility/water.vert'),

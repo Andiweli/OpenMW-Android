@@ -1409,6 +1409,8 @@ class MainActivity : AppCompatActivity() {
         val coreRelativePaths = listOf(
             "shaders/compatibility/fullscreen_tri.vert",
             "shaders/compatibility/shadowcasting.vert",
+            "shaders/compatibility/shadowcasting_opaque.vert",
+            "shaders/compatibility/shadowcasting_opaque.frag",
             "shaders/compatibility/shadows_vertex.glsl",
             "shaders/compatibility/shadows_fragment.glsl",
             "shaders/compatibility/debug.vert",

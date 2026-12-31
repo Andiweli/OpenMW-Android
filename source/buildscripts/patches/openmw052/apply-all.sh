@@ -15,7 +15,7 @@ grep -Eq 'set\(OPENMW_VERSION_MINOR[[:space:]]+52\)' "$SRC/CMakeLists.txt" || {
     echo "ERROR: $SRC is not OpenMW 0.52" >&2; exit 1; }
 
 # Marker of the last patch in the list below.
-if grep -q OPENMW_ANDROID_052_DIALOGUE_KEYWORDS "$SRC/apps/openmw/mwdialogue/keywordsearch.cpp"; then
+if grep -q OPENMW_ANDROID_052_TRIANGLE_ORDER "$SRC/components/resource/scenemanager.cpp"; then
     echo "OpenMW 0.52 Android patch chain: already applied"; exit 0
 fi
 export PYTHONDONTWRITEBYTECODE=1
@@ -63,6 +63,9 @@ PATCHERS=(
     apply-android-water-prefetch        # prefetch in the transparent bin
     apply-android-gyro                  # gyro axes, sensor off in the background (issue #38)
     apply-android-dialogue-keywords     # topics in translations (issues #39, #40, #42, #43)
+    apply-android-opaque-casters        # opaque shadow casters with an empty fragment shader
+    apply-android-shadow-filter-math    # shadow filter with fewer operations, same result
+    apply-android-triangle-order        # triangles sorted for vertex reuse when loaded
 )
 for NAME in "${PATCHERS[@]}"; do
     python3 "$DIR/$NAME.py" "$SRC" > "$LOG" 2>&1 || {
