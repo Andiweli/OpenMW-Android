@@ -253,6 +253,27 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   `OPENMW_DIALOGUE_WHOLE_WORDS`, `_WORD_FORMS`, `_INNER_TOPICS`
   (`ui/activity/DialogueOptions.kt`, Game settings > Advanced > Language).
   Edits the code of Patch 53, so it must come after it.
+- Two patches for the navigation mesh thread, one for hitches at cell borders:
+  - `apply-android-navmesh-movers.py` with `navigatorcooldown.hpp`: an object
+    that moves without a break (Vivec's gondolas) updates the mesh for 3 s as
+    before, then when it stops or after 5 s and every 10 s. Doors are never
+    limited. New code that moves objects must call `updateMovingNavigatorObject`.
+  - `apply-android-navmesh-static.py`: only tiles with an object that has moved
+    since it was loaded are always built again, all others look in memory and in
+    `navmesh.db` first. The keys hold the place where an object was loaded, so
+    tiles with moved objects must stay out of the file
+    (`RecastMesh::hasMovedObjects`). OpenMW stores them, therefore
+    `navMeshFormatVersion` is 1002 instead of 2: after the update each region
+    builds its tiles once more on the first visit, and a `navmesh.db` made on a
+    PC is built again as well. If OpenMW raises its number, use 1000 plus the new one.
+  - `apply-android-split-grid.py`: `Scene::startGridChange` and `stepGridChange`
+    load the new cells one per frame, switch the paging grid and then unload the
+    old cells. Until then 12 to 14 cells are active, and the MWScripts and actors
+    of the new ones wait (`isWaitingForGrid`), Lua scripts do not. A step may run
+    while a menu is open, so it must not use the loading screen. Everything but a
+    step into the next preloaded cell still goes through `changeCellGrid`, which
+    completes a started change.
+    `OPENMW_ANDROID_SPLIT_GRID=0`.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private
