@@ -15,7 +15,7 @@ grep -Eq 'set\(OPENMW_VERSION_MINOR[[:space:]]+52\)' "$SRC/CMakeLists.txt" || {
     echo "ERROR: $SRC is not OpenMW 0.52" >&2; exit 1; }
 
 # Marker of the last patch in the list below.
-if grep -q OPENMW_ANDROID_052_SPLIT_GRID "$SRC/apps/openmw/mwworld/scene.cpp"; then
+if grep -q OPENMW_ANDROID_052_FRAME_CHORES "$SRC/apps/openmw/mwgui/statswatcher.cpp"; then
     echo "OpenMW 0.52 Android patch chain: already applied"; exit 0
 fi
 export PYTHONDONTWRITEBYTECODE=1
@@ -79,6 +79,11 @@ PATCHERS=(
     apply-android-navmesh-movers        # navigation mesh: objects that never stop moving
     apply-android-navmesh-static        # navigation mesh: unchanged tiles from the caches
     apply-android-split-grid            # one cell per frame at a cell border
+    apply-android-self-sweep            # an actor's movement does not hit the actor itself
+    apply-android-triangle-sweep        # movement tests skip triangles out of reach
+    apply-android-idle-scripts          # Lua handlers without work rest
+    apply-android-shared-scripts        # all actors share the code of a Lua script
+    apply-android-frame-chores          # recharging, sneak icon, skill display
 )
 for NAME in "${PATCHERS[@]}"; do
     python3 "$DIR/$NAME.py" "$SRC" > "$LOG" 2>&1 || {

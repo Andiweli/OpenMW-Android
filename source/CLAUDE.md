@@ -228,15 +228,19 @@ link the helper shader objects, so all light/view helpers are inlined. New:
     `OPENMW_ANDROID_CHUNK_WORKER=0`.
 - Library patches (less CPU time, same picture). Draw state:
   `osg/android-uniforms-by-id`, `android-skip-unchanged-state`,
-  `android-state-graph-path`. Cull: `android-cull-inherit-planes`,
+  `android-state-graph-path`, `android-apply-changed-state`
+  (`OPENMW_ANDROID_CHANGED_STATE=0` turns it off). Cull: `android-cull-inherit-planes`,
   `android-affine-bounds`, `android-matrix-neon`, `android-node-path-matrix`,
-  `android-state-graph-table`. Vertex data: `android-particle-arrays`,
-  `android-shadow-positions`, `android-buffer-flush`. CPU cache:
+  `android-state-graph-table`, `android-cull-matrix-refs`. Vertex data:
+  `android-particle-arrays`, `android-shadow-positions`, `android-buffer-flush`.
+  Particles: `android-particle-update`. CPU cache:
   `android-prefetch` (`OPENMW_ANDROID_PREFETCH=0` turns it off). MyGUI:
   `mygui/apply-skip-empty-layers.py`. Each patch file starts with what it does and
   needs. The engine side is in `apply-android-uniform-stacks.py`,
   `-shadow-positions.py`, `-shadow-leaves.py` and `-water-prefetch.py`. Rules for
-  new engine code: never remove entries from `osg::State`'s uniform map; call
+  new engine code: never remove entries from `osg::State`'s uniform map; a draw
+  callback that changes a uniform of a state set already on the stack must apply it
+  with `PerContextProgram::apply()` or push the state set again; call
   `registerLeaves()` when filling `StateGraph::_leaves` directly; a culling set
   below a transform holds valid planes only where its mask is set.
 - Patch `apply-android-gyro.py` (0.52.0-3, issue #38), host test
@@ -325,6 +329,25 @@ link the helper shader objects, so all light/view helpers are inlined. New:
     step into the next preloaded cell still goes through `changeCellGrid`, which
     completes a started change.
     `OPENMW_ANDROID_SPLIT_GRID=0`.
+- Five patches for less CPU time in physics, scripts and the frame loop. Each stands
+  alone; when the last one of the chain is dropped, change the marker check in
+  `apply-all.sh`:
+  - `apply-android-self-sweep.py`: the sweep of a moving actor leaves out the actor's
+    own collision object before Bullet tests it.
+  - `apply-android-triangle-sweep.py` with `trianglesweep.hpp`: terrain and mesh
+    shapes pass on only the triangles an actor's box can touch. The filter sits in
+    the shapes of the engine, because Bullet is prebuilt. New shapes for the
+    collision world should be created as `SweepFilterShape` as well.
+  - `apply-android-idle-scripts.py`: an `onUpdate` handler that returns
+    `'skipUpdates', n` rests for n updates (n < 0: for good). Only the built-in
+    `animationcontroller.lua` and `music/actor.lua` use it; combat music can start
+    up to 5 frames later. Input actions without a binding are skipped.
+  - `apply-android-shared-scripts.py`: a script is compiled once and every sandbox
+    gets a closure of it, so LuaJIT compiles its functions once for all actors.
+    Nothing may be put in front of that function: a local variable there would be shared.
+  - `apply-android-frame-chores.py`: enchanted items of other actors and containers
+    recharge four times a second, the HUD boxes move only with the sneak icon, skills
+    and attributes are compared in every 8th frame while no menu is open.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private

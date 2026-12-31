@@ -1,0 +1,771 @@
+osg::State::apply() looks only at what has changed. For every draw with another state it
+visited all uniforms of the program, all known modes and attributes and all texture units,
+nearly always to find nothing to do. Now the maps keep a list of the entries that are
+marked as changed, and pushed and popped uniforms are logged, so that a program knows
+which ones it has to look at since its last use. The first use of a program in a
+RenderStage still looks at all of them. The OpenGL calls stay the same and in the same
+order, except that uniforms of one program can be set in another order.
+A draw callback that sets a uniform of a state set that is already pushed has to apply it
+with Program::PerContextProgram::apply() or push the state set again.
+OPENMW_ANDROID_CHANGED_STATE=0 in the environment turns this off.
+Needs android-uniforms-by-id.patch and android-skip-unchanged-state.patch.
+
+--- a/include/osg/Program
++++ b/include/osg/Program
+@@ -21,6 +21,7 @@
+ #ifndef OSG_PROGRAM
+ #define OSG_PROGRAM 1
+
++#include <atomic>
+ #include <string>
+ #include <vector>
+ #include <map>
+@@ -293,8 +294,23 @@
+
+                 virtual void useProgram() const;
+
++                /** What osg::State knows about the last time it applied its uniforms, _epoch 0 for nothing.*/
++                struct UniformHistory
++                {
++                    UniformHistory() : _epoch(0), _directApplies(0), _logPosition(0) {}
++                    unsigned int _epoch;
++                    unsigned int _directApplies;
++                    unsigned int _logPosition;
++                    std::vector<unsigned int> _incomingSlots;
++                };
++                inline UniformHistory& getUniformHistory() const { return _uniformHistory; }
++
++                /** Number of calls of apply() for all programs. The uniform may have a new value, which concerns every program.*/
++                static unsigned int getNumDirectApplies() { return s_directApplies.load(std::memory_order_relaxed); }
++
+                 void resetAppliedUniforms() const
+                 {
++                    _uniformHistory._epoch = 0;
+                     for(unsigned int i=0; i<_appliedUniforms.size(); ++i) _appliedUniforms[i]._uniform = 0;
+                 }
+
+@@ -322,6 +338,7 @@
+                 inline void apply(const Uniform& uniform) const
+                 {
+                     const int slot = getUniformSlot(uniform.getNameID());
++                    s_directApplies.fetch_add(1, std::memory_order_relaxed);
+                     if (slot>=0) applyToSlot(slot, uniform);
+                 }
+
+@@ -395,6 +412,8 @@
+                 /** Index into _appliedUniforms by uniform name ID, -1 for names that are not active.*/
+                 std::vector<int> _uniformSlots;
+                 mutable std::vector<AppliedUniform> _appliedUniforms;
++                mutable UniformHistory _uniformHistory;
++                static std::atomic<unsigned int> s_directApplies;
+
+                 typedef std::vector< ref_ptr<Shader> > ShaderList;
+                 ShaderList _shadersToDetach;
+--- a/include/osg/State
++++ b/include/osg/State
+@@ -303,6 +303,11 @@
+          */
+         void apply();
+
++        /** Called around the drawing of a RenderStage. In between a uniform in use may only change its value if it is
++          * applied with Program::PerContextProgram::apply(), pushed again or part of the StateSet given to apply().*/
++        void beginStage();
++        void endStage() { _uniformChangesOnly = false; }
++
+         /** Apply any shader composed state.*/
+         void applyShaderComposition();
+
+@@ -402,7 +407,7 @@
+         inline bool applyMode(StateAttribute::GLMode mode,bool enabled)
+         {
+             ModeStack& ms = _modeMap[mode];
+-            ms.changed = true;
++            _modeMap.setChanged(mode, ms);
+             return applyMode(mode,enabled,ms);
+         }
+
+@@ -424,7 +429,7 @@
+         {
+             ModeMap& modeMap = getOrCreateTextureModeMap(unit);
+             ModeStack& ms = modeMap[mode];
+-            ms.changed = true;
++            modeMap.setChanged(mode, ms);
+             return applyModeOnTexUnit(unit,mode,enabled,ms);
+         }
+
+@@ -451,7 +456,7 @@
+         inline bool applyAttribute(const StateAttribute* attribute)
+         {
+             AttributeStack& as = _attributeMap[attribute->getTypeMemberPair()];
+-            as.changed = true;
++            _attributeMap.setChanged(attribute->getTypeMemberPair(), as);
+             return applyAttribute(attribute,as);
+         }
+
+@@ -474,7 +479,7 @@
+         {
+             AttributeMap& attributeMap = getOrCreateTextureAttributeMap(unit);
+             AttributeStack& as = attributeMap[attribute->getTypeMemberPair()];
+-            as.changed = true;
++            attributeMap.setChanged(attribute->getTypeMemberPair(), as);
+             return applyAttributeOnTexUnit(unit,attribute,as);
+         }
+
+@@ -988,6 +993,7 @@
+             {
+                 valid = true;
+                 changed = false;
++                queued = false;
+                 last_applied_value = false;
+                 global_default_value = false;
+             }
+@@ -996,6 +1002,7 @@
+
+             bool        valid;
+             bool        changed;
++            bool        queued;
+             bool        last_applied_value;
+             bool        global_default_value;
+             ValueVec    valueVec;
+@@ -1006,6 +1013,7 @@
+             AttributeStack()
+             {
+                 changed = false;
++                queued = false;
+                 last_applied_attribute = 0L;
+                 last_applied_shadercomponent = 0L;
+                 global_default_attribute = 0L;
+@@ -1016,6 +1024,7 @@
+
+             /** apply an attribute if required, passing in attribute and appropriate attribute stack */
+             bool                    changed;
++            bool                    queued;
+             const StateAttribute*   last_applied_attribute;
+             const ShaderComponent*  last_applied_shadercomponent;
+             ref_ptr<const StateAttribute> global_default_attribute;
+@@ -1062,22 +1071,76 @@
+
+         };
+
+-        /** _dirty is false only if no entry is marked as changed. Access by key sets it, as the entry may be changed then.*/
+-        struct ModeMap : public std::map<StateAttribute::GLMode,ModeStack>
++        static inline unsigned int getStackSlot(StateAttribute::GLMode mode) { return (mode * 0xbc1322bdu) >> 25; }
++        static inline unsigned int getStackSlot(const StateAttribute::TypeMemberPair& key) { return (key.first + key.second * 79u) & 127u; }
++
++        /** _dirty is false only if no entry is marked as changed. Access by key sets it, as the entry may be changed then.
++          * With _changesOnly every entry marked as changed is in _queue, unless _rescan is set. So entries are marked with
++          * setChanged(), or through an iterator after dirtyAllMaps().*/
++        template<class Key, class Stack>
++        struct StackMap : public std::map<Key,Stack>
+         {
+-            ModeMap() : _dirty(true) {}
+-            ModeStack& operator[](const StateAttribute::GLMode& key) { _dirty = true; return std::map<StateAttribute::GLMode,ModeStack>::operator[](key); }
++            typedef std::map<Key,Stack> Base;
++            typedef std::pair<Key,Stack*> Entry;
++
++            explicit StackMap(bool changesOnly=false) : _dirty(true), _rescan(false) { setChangesOnly(changesOnly); }
++            StackMap(const StackMap& rhs) : Base(rhs), _dirty(true), _rescan(false) { setChangesOnly(rhs._changesOnly); }
++            StackMap& operator=(const StackMap&) = delete;
++
++            Stack& operator[](const Key& key)
++            {
++                _dirty = true;
++                if (!_changesOnly) return Base::operator[](key);
++                Entry& slot = _slots[getStackSlot(key)];
++                if (!slot.second || slot.first!=key) slot = Entry(key, &Base::operator[](key));
++                return *slot.second;
++            }
++
++            void clear()
++            {
++                Base::clear();
++                setChangesOnly(_changesOnly);
++            }
++
++            void setChanged(const Key& key, Stack& stack)
++            {
++                stack.changed = true;
++                if (_changesOnly && !stack.queued)
++                {
++                    stack.queued = true;
++                    _queue.push_back(Entry(key, &stack));
++                }
++            }
++
++            void setChangesOnly(bool changesOnly)
++            {
++                _changesOnly = changesOnly;
++                _slots.assign(changesOnly ? 128 : 0, Entry(Key(), static_cast<Stack*>(0)));
++                rescan();
++            }
++
++            void rescan()
++            {
++                _rescan = false;
++                _queue.clear();
++                for(typename Base::iterator itr=this->begin(); itr!=this->end(); ++itr)
++                {
++                    itr->second.queued = _changesOnly && itr->second.changed;
++                    if (itr->second.queued) _queue.push_back(Entry(itr->first, &itr->second));
++                }
++            }
++
+             bool _dirty;
++            bool _changesOnly;
++            bool _rescan;
++            std::vector<Entry> _queue;
++            std::vector<Entry> _pending;
++            std::vector<Entry> _slots;
+         };
++        typedef StackMap<StateAttribute::GLMode,ModeStack>              ModeMap;
+         typedef std::vector<ModeMap>                                    TextureModeMapList;
+
+-        /** _dirty is false only if no entry is marked as changed. Access by key sets it, as the entry may be changed then.*/
+-        struct AttributeMap : public std::map<StateAttribute::TypeMemberPair,AttributeStack>
+-        {
+-            AttributeMap() : _dirty(true) {}
+-            AttributeStack& operator[](const StateAttribute::TypeMemberPair& key) { _dirty = true; return std::map<StateAttribute::TypeMemberPair,AttributeStack>::operator[](key); }
+-            bool _dirty;
+-        };
++        typedef StackMap<StateAttribute::TypeMemberPair,AttributeStack> AttributeMap;
+         typedef std::vector<AttributeMap>                               TextureAttributeMapList;
+
+         typedef std::map<std::string, UniformStack>                     UniformMap;
+@@ -1312,6 +1375,39 @@
+         std::vector<UniformStack*>                                      _uniformStacks;
+         std::vector<const StateSet::RefUniformPair*>                    _incomingUniforms;
+
++        /** apply() visits only the modes and attributes that were marked as changed. OPENMW_ANDROID_CHANGED_STATE=0 turns this off.*/
++        bool                                                            _changesOnly;
++        /** Bit per texture unit below 64, set if the maps of the unit may have queued entries.*/
++        unsigned long long                                              _changedUnits;
++
++        /** apply() visits only the uniforms pushed or popped since the program was last used. Set between beginStage() and endStage().*/
++        bool                                                            _uniformChangesOnly;
++        /** Name IDs of these uniforms, a ring buffer indexed by position.*/
++        enum { UNIFORM_LOG_SIZE = 1024 };
++        unsigned int                                                    _uniformLog[UNIFORM_LOG_SIZE];
++        unsigned int                                                    _uniformLogEnd;
++        unsigned int                                                    _uniformEpoch;
++        /** Uniforms of the StateSet given to apply(), by slot of the program. All NULL outside of applyUniformChanges().*/
++        std::vector<const StateSet::RefUniformPair*>                    _incomingBySlot;
++        std::vector<unsigned int>                                       _incomingSlots;
++
++        inline void logUniform(const Uniform& uniform)
++        {
++            if (_uniformChangesOnly) _uniformLog[_uniformLogEnd++ % UNIFORM_LOG_SIZE] = uniform.getNameID();
++        }
++
++        void applyUniformSlot(unsigned int slot);
++        void applyUniformChanges(const StateSet::UniformList& uniformList);
++
++        /** unit is -1 for the maps that do not belong to a texture unit.*/
++        inline bool applyIncoming(StateAttribute::GLMode mode, StateAttribute::GLModeValue value, ModeStack& ms, int unit);
++        inline bool applyIncoming(const StateAttribute::TypeMemberPair& key, const StateSet::RefAttributePair& value, AttributeStack& as, int unit);
++        inline void applyTop(StateAttribute::GLMode mode, ModeStack& ms, int unit);
++        inline void applyTop(const StateAttribute::TypeMemberPair& key, AttributeStack& as, int unit);
++        template<class Map, class List> void applyChanges(Map& map, const List& list, int unit);
++        void applyUnitChanges(unsigned int unit, const StateSet::TextureModeList& modes, const StateSet::TextureAttributeList& attributes);
++        void applyTextureChanges(const StateSet::TextureModeList& modes, const StateSet::TextureAttributeList& attributes);
++
+         inline UniformStack& getOrCreateUniformStack(UniformMap& uniformMap,const StateSet::UniformList::value_type& entry)
+         {
+             const unsigned int nameID = entry.second.first->getNameID();
+@@ -1343,14 +1439,16 @@
+
+         inline ModeMap& getOrCreateTextureModeMap(unsigned int unit)
+         {
+-            if (unit>=_textureModeMapList.size()) _textureModeMapList.resize(unit+1);
++            while (unit>=_textureModeMapList.size()) _textureModeMapList.emplace_back(_changesOnly);
++            if (unit<64) _changedUnits |= 1ull<<unit;
+             return _textureModeMapList[unit];
+         }
+
+
+         inline AttributeMap& getOrCreateTextureAttributeMap(unsigned int unit)
+         {
+-            if (unit>=_textureAttributeMapList.size()) _textureAttributeMapList.resize(unit+1);
++            while (unit>=_textureAttributeMapList.size()) _textureAttributeMapList.emplace_back(_changesOnly);
++            if (unit<64) _changedUnits |= 1ull<<unit;
+             return _textureAttributeMapList[unit];
+         }
+
+@@ -1472,7 +1570,7 @@
+             // no override on so simply push incoming pair to back.
+             ms.valueVec.push_back(mitr->second);
+         }
+-        ms.changed = true;
++        modeMap.setChanged(mitr->first, ms);
+     }
+ }
+
+@@ -1501,7 +1599,7 @@
+             as.attributeVec.push_back(
+                 AttributePair(aitr->second.first.get(),aitr->second.second));
+         }
+-        as.changed = true;
++        attributeMap.setChanged(aitr->first, as);
+     }
+ }
+
+@@ -1514,6 +1612,7 @@
+     {
+         // get the attribute stack for incoming type {aitr->first}.
+         UniformStack& us = getOrCreateUniformStack(uniformMap,*aitr);
++        logUniform(*aitr->second.first);
+         if (us.uniformVec.empty())
+         {
+             // first pair so simply push incoming pair to back.
+@@ -1584,7 +1683,7 @@
+         {
+             ms.valueVec.pop_back();
+         }
+-        ms.changed = true;
++        modeMap.setChanged(mitr->first, ms);
+     }
+ }
+
+@@ -1600,7 +1699,7 @@
+         {
+             as.attributeVec.pop_back();
+         }
+-        as.changed = true;
++        attributeMap.setChanged(aitr->first, as);
+     }
+ }
+
+@@ -1612,6 +1711,7 @@
+     {
+         // get the attribute stack for incoming type {aitr->first}.
+         UniformStack& us = getOrCreateUniformStack(uniformMap,*aitr);
++        logUniform(*aitr->second.first);
+         if (!us.uniformVec.empty())
+         {
+             us.uniformVec.pop_back();
+@@ -2153,6 +2253,12 @@
+ {
+     if (!_lastAppliedProgramObject) return;
+
++    if (_uniformChangesOnly)
++    {
++        applyUniformChanges(uniformList);
++        return;
++    }
++
+     const unsigned int numActive = _lastAppliedProgramObject->getNumActiveUniforms();
+     _incomingUniforms.assign(numActive, static_cast<const StateSet::RefUniformPair*>(NULL));
+     for(StateSet::UniformList::const_iterator itr=uniformList.begin();
+--- a/src/osg/Program.cpp
++++ b/src/osg/Program.cpp
+@@ -644,6 +644,8 @@
+ // PCP is an OSG abstraction of the per-context glProgram
+ ///////////////////////////////////////////////////////////////////////////
+
++std::atomic<unsigned int> Program::PerContextProgram::s_directApplies(0);
++
+ Program::PerContextProgram::PerContextProgram(const Program* program, unsigned int contextID, GLuint programHandle ) :
+         osg::Referenced(),
+         _glProgramHandle(programHandle),
+@@ -760,6 +762,7 @@
+     _attribInfoMap.clear();
+     _uniformSlots.clear();
+     _appliedUniforms.clear();
++    _uniformHistory._epoch = 0;
+
+     if (!_loadedBinary)
+     {
+--- a/src/osg/State.cpp
++++ b/src/osg/State.cpp
+@@ -102,6 +102,18 @@
+     _currentDIBO = 0;
+     _currentVAO = 0;
+
++    const char* changedState = getenv("OPENMW_ANDROID_CHANGED_STATE");
++    _changesOnly = !changedState || *changedState!='0';
++    _changedUnits = 0;
++    _modeMap.setChangesOnly(_changesOnly);
++    _attributeMap.setChangesOnly(_changesOnly);
++    // Applying an attribute can add a texture unit while a map is in use, so the maps must not move.
++    _textureModeMapList.reserve(256);
++    _textureAttributeMapList.reserve(256);
++    _uniformChangesOnly = false;
++    _uniformLogEnd = 0;
++    _uniformEpoch = 1;
++
+     _isSecondaryColorSupported = false;
+     _isFogCoordSupported = false;
+     _isVertexBufferObjectSupported = false;
+@@ -445,6 +457,7 @@
+     _currentShaderCompositionUniformList.clear();
+
+     _lastAppliedProgramObject = 0;
++    ++_uniformEpoch;
+
+     // what about uniforms??? need to clear them too...
+     // go through all active Uniform's, setting to change to force update,
+@@ -517,7 +530,7 @@
+         const StateSet::TextureModeList& ds_textureModeList = dstate->getTextureModeList();
+         for(unit=0;unit<ds_textureModeList.size();++unit)
+         {
+-            pushModeList(getOrCreateTextureModeMap(unit),ds_textureModeList[unit]);
++            if (!ds_textureModeList[unit].empty()) pushModeList(getOrCreateTextureModeMap(unit),ds_textureModeList[unit]);
+         }
+
+         pushAttributeList(_attributeMap,dstate->getAttributeList());
+@@ -526,7 +539,7 @@
+         const StateSet::TextureAttributeList& ds_textureAttributeList = dstate->getTextureAttributeList();
+         for(unit=0;unit<ds_textureAttributeList.size();++unit)
+         {
+-            pushAttributeList(getOrCreateTextureAttributeMap(unit),ds_textureAttributeList[unit]);
++            if (!ds_textureAttributeList[unit].empty()) pushAttributeList(getOrCreateTextureAttributeMap(unit),ds_textureAttributeList[unit]);
+         }
+
+         pushUniformList(_uniformMap,dstate->getUniformList());
+@@ -568,7 +581,7 @@
+         const StateSet::TextureModeList& ds_textureModeList = dstate->getTextureModeList();
+         for(unit=0;unit<ds_textureModeList.size();++unit)
+         {
+-            popModeList(getOrCreateTextureModeMap(unit),ds_textureModeList[unit]);
++            if (!ds_textureModeList[unit].empty()) popModeList(getOrCreateTextureModeMap(unit),ds_textureModeList[unit]);
+         }
+
+         popAttributeList(_attributeMap,dstate->getAttributeList());
+@@ -577,7 +590,7 @@
+         const StateSet::TextureAttributeList& ds_textureAttributeList = dstate->getTextureAttributeList();
+         for(unit=0;unit<ds_textureAttributeList.size();++unit)
+         {
+-            popAttributeList(getOrCreateTextureAttributeMap(unit),ds_textureAttributeList[unit]);
++            if (!ds_textureAttributeList[unit].empty()) popAttributeList(getOrCreateTextureAttributeMap(unit),ds_textureAttributeList[unit]);
+         }
+
+         popUniformList(_uniformMap,dstate->getUniformList());
+@@ -672,6 +685,209 @@
+
+ }
+
++void State::beginStage()
++{
++    _uniformChangesOnly = _changesOnly;
++
++    // Uniforms may have new values since the last stage.
++    ++_uniformEpoch;
++}
++
++inline void State::applyUniformSlot(unsigned int slot)
++{
++    const unsigned int nameID = _lastAppliedProgramObject->getActiveUniformNameID(slot);
++    const UniformStack* us = nameID<_uniformStacks.size() ? _uniformStacks[nameID] : NULL;
++    const StateSet::RefUniformPair* incoming = _incomingBySlot[slot];
++
++    const Uniform* uniform = NULL;
++    if (us && !us->uniformVec.empty() &&
++        (!incoming || ((us->uniformVec.back().second & StateAttribute::OVERRIDE) && !(incoming->second & StateAttribute::PROTECTED))))
++    {
++        uniform = us->uniformVec.back().first;
++    }
++    else if (incoming) uniform = incoming->first.get();
++
++    if (uniform) _lastAppliedProgramObject->applyToSlot(slot, *uniform);
++}
++
++/** Applies what applyUniformList() does. A slot needs a look only if its stack has changed since the program was last
++  * used, or if the StateSet given to apply() has or had a uniform for it.*/
++void State::applyUniformChanges(const StateSet::UniformList& uniformList)
++{
++    const Program::PerContextProgram& program = *_lastAppliedProgramObject;
++    Program::PerContextProgram::UniformHistory& history = program.getUniformHistory();
++    const unsigned int numActive = program.getNumActiveUniforms();
++
++    if (_incomingBySlot.size()<numActive) _incomingBySlot.resize(numActive, NULL);
++    _incomingSlots.clear();
++    for(StateSet::UniformList::const_iterator itr=uniformList.begin();
++        itr!=uniformList.end();
++        ++itr)
++    {
++        const int slot = program.getUniformSlot(itr->second.first->getNameID());
++        if (slot<0) continue;
++        _incomingBySlot[slot] = &itr->second;
++        _incomingSlots.push_back(slot);
++    }
++
++    const unsigned int logged = _uniformLogEnd - history._logPosition;
++    const unsigned int directApplies = Program::PerContextProgram::getNumDirectApplies();
++    if (history._epoch!=_uniformEpoch || history._directApplies!=directApplies || logged>numActive || logged>UNIFORM_LOG_SIZE)
++    {
++        for(unsigned int slot=0; slot<numActive; ++slot) applyUniformSlot(slot);
++    }
++    else
++    {
++        for(size_t i=0; i<history._incomingSlots.size(); ++i) applyUniformSlot(history._incomingSlots[i]);
++        for(size_t i=0; i<_incomingSlots.size(); ++i) applyUniformSlot(_incomingSlots[i]);
++        for(unsigned int position=history._logPosition; position!=_uniformLogEnd; ++position)
++        {
++            const int slot = program.getUniformSlot(_uniformLog[position % UNIFORM_LOG_SIZE]);
++            if (slot>=0) applyUniformSlot(slot);
++        }
++    }
++
++    for(size_t i=0; i<_incomingSlots.size(); ++i) _incomingBySlot[_incomingSlots[i]] = NULL;
++    history._incomingSlots.swap(_incomingSlots);
++    history._epoch = _uniformEpoch;
++    history._directApplies = directApplies;
++    history._logPosition = _uniformLogEnd;
++}
++
++namespace
++{
++    inline bool overrides(const State::ModeStack& ms, StateAttribute::GLModeValue incoming)
++    {
++        return !ms.valueVec.empty() && (ms.valueVec.back() & StateAttribute::OVERRIDE) && !(incoming & StateAttribute::PROTECTED);
++    }
++
++    inline bool overrides(const State::AttributeStack& as, const StateSet::RefAttributePair& incoming)
++    {
++        return !as.attributeVec.empty() && (as.attributeVec.back().second & StateAttribute::OVERRIDE) && !(incoming.second & StateAttribute::PROTECTED);
++    }
++}
++
++inline bool State::applyIncoming(StateAttribute::GLMode mode, StateAttribute::GLModeValue value, ModeStack& ms, int unit)
++{
++    const bool enabled = value & StateAttribute::ON;
++    return unit<0 ? applyMode(mode,enabled,ms) : applyModeOnTexUnit(unit,mode,enabled,ms);
++}
++
++inline bool State::applyIncoming(const StateAttribute::TypeMemberPair&, const StateSet::RefAttributePair& value, AttributeStack& as, int unit)
++{
++    return unit<0 ? applyAttribute(value.first.get(),as) : applyAttributeOnTexUnit(unit,value.first.get(),as);
++}
++
++inline void State::applyTop(StateAttribute::GLMode mode, ModeStack& ms, int unit)
++{
++    const bool enabled = ms.valueVec.empty() ? ms.global_default_value : (ms.valueVec.back() & StateAttribute::ON)!=0;
++    if (unit<0) applyMode(mode,enabled,ms);
++    else applyModeOnTexUnit(unit,mode,enabled,ms);
++}
++
++inline void State::applyTop(const StateAttribute::TypeMemberPair&, AttributeStack& as, int unit)
++{
++    if (as.attributeVec.empty())
++    {
++        if (unit<0) applyGlobalDefaultAttribute(as);
++        else applyGlobalDefaultAttributeOnTexUnit(unit,as);
++        return;
++    }
++    const StateAttribute* attribute = as.attributeVec.back().first;
++    if (unit<0) applyAttribute(attribute,as);
++    else applyAttributeOnTexUnit(unit,attribute,as);
++}
++
++/** Does what applyModeList(), applyAttributeList() and their variants do, in the same order, without a look at the
++  * entries that are neither marked as changed nor in the list.*/
++template<class Map, class List>
++void State::applyChanges(Map& map, const List& list, int unit)
++{
++    if (map._rescan) map.rescan();
++    if (list.empty() && map._queue.empty()) return;
++
++    std::vector<typename Map::Entry>& pending = map._pending;
++    pending.swap(map._queue);
++    if (pending.size()>1) std::sort(pending.begin(), pending.end());
++
++    typename List::const_iterator incoming = list.begin();
++    size_t marked = 0;
++    size_t numQueued = 0;
++    while (incoming!=list.end() || marked<pending.size())
++    {
++        const bool hasIncoming = incoming!=list.end() && (marked==pending.size() || !(pending[marked].first<incoming->first));
++        const typename Map::key_type key = hasIncoming ? incoming->first : pending[marked].first;
++        typename Map::mapped_type& stack = hasIncoming ? map[key] : *pending[marked].second;
++        if (marked<pending.size() && pending[marked].second==&stack)
++        {
++            stack.queued = false;
++            ++marked;
++        }
++
++        if (hasIncoming && !overrides(stack, incoming->second))
++        {
++            if (applyIncoming(key, incoming->second, stack, unit)) stack.changed = true;
++            if (stack.changed) map.setChanged(key, stack);
++        }
++        else if (stack.changed)
++        {
++            stack.changed = false;
++            applyTop(key, stack, unit);
++        }
++        if (hasIncoming) ++incoming;
++
++        // Applying an attribute can mark other entries. Those behind it are still due in this call.
++        while (numQueued<map._queue.size())
++        {
++            const typename Map::Entry entry = map._queue[numQueued];
++            if (key<entry.first)
++            {
++                map._queue.erase(map._queue.begin()+numQueued);
++                pending.insert(std::upper_bound(pending.begin()+marked, pending.end(), entry), entry);
++            }
++            else ++numQueued;
++        }
++    }
++    pending.clear();
++}
++
++void State::applyUnitChanges(unsigned int unit, const StateSet::TextureModeList& modes, const StateSet::TextureAttributeList& attributes)
++{
++    static const StateSet::ModeList noModes;
++    static const StateSet::AttributeList noAttributes;
++
++    const bool hasModes = unit<modes.size() && !modes[unit].empty();
++    if (hasModes) getOrCreateTextureModeMap(unit);
++    if (unit<_textureModeMapList.size()) applyChanges(_textureModeMapList[unit], hasModes ? modes[unit] : noModes, unit);
++
++    const bool hasAttributes = unit<attributes.size() && !attributes[unit].empty();
++    if (hasAttributes) getOrCreateTextureAttributeMap(unit);
++    if (unit<_textureAttributeMapList.size()) applyChanges(_textureAttributeMapList[unit], hasAttributes ? attributes[unit] : noAttributes, unit);
++}
++
++void State::applyTextureChanges(const StateSet::TextureModeList& modes, const StateSet::TextureAttributeList& attributes)
++{
++    unsigned long long units = _changedUnits;
++    for(unsigned int unit=0; unit<modes.size() && unit<64; ++unit) if (!modes[unit].empty()) units |= 1ull<<unit;
++    for(unsigned int unit=0; unit<attributes.size() && unit<64; ++unit) if (!attributes[unit].empty()) units |= 1ull<<unit;
++
++    while (units!=0)
++    {
++        const unsigned int unit = __builtin_ctzll(units);
++        applyUnitChanges(unit, modes, attributes);
++
++        const bool queued = (unit<_textureModeMapList.size() && !_textureModeMapList[unit]._queue.empty()) ||
++                            (unit<_textureAttributeMapList.size() && !_textureAttributeMapList[unit]._queue.empty());
++        if (!queued) _changedUnits &= ~(1ull<<unit);
++
++        // Applying a texture can mark entries of a higher unit.
++        units = (units | _changedUnits) & ~((2ull<<unit)-1);
++    }
++
++    const size_t numUnits = maximum(maximum(modes.size(),attributes.size()), maximum(_textureModeMapList.size(),_textureAttributeMapList.size()));
++    for(size_t unit=64; unit<numUnits; ++unit) applyUnitChanges(unit, modes, attributes);
++}
++
+ void State::apply(const StateSet* dstate)
+ {
+     if (_checkGLErrors==ONCE_PER_ATTRIBUTE) checkGLErrors("start of State::apply(StateSet*)");
+@@ -697,7 +913,8 @@
+         unsigned int unitMax = maximum(static_cast<unsigned int>(ds_textureModeList.size()),static_cast<unsigned int>(ds_textureAttributeList.size()));
+         unitMax = maximum(static_cast<unsigned int>(unitMax),static_cast<unsigned int>(_textureModeMapList.size()));
+         unitMax = maximum(static_cast<unsigned int>(unitMax),static_cast<unsigned int>(_textureAttributeMapList.size()));
+-        for(unit=0;unit<unitMax;++unit)
++        if (_changesOnly) applyTextureChanges(ds_textureModeList, ds_textureAttributeList);
++        else for(unit=0;unit<unitMax;++unit)
+         {
+             if (unit<ds_textureModeList.size()) applyModeListOnTexUnit(unit,getOrCreateTextureModeMap(unit),ds_textureModeList[unit]);
+             else if (unit<_textureModeMapList.size()) applyModeMapOnTexUnit(unit,_textureModeMapList[unit]);
+@@ -708,14 +925,16 @@
+
+         const Program::PerContextProgram* previousLastAppliedProgramObject = _lastAppliedProgramObject;
+
+-        applyModeList(_modeMap,dstate->getModeList());
++        if (_changesOnly) applyChanges(_modeMap,dstate->getModeList(),-1);
++        else applyModeList(_modeMap,dstate->getModeList());
+ #if 1
+         pushDefineList(_defineMap, dstate->getDefineList());
+ #else
+         applyDefineList(_defineMap, dstate->getDefineList());
+ #endif
+
+-        applyAttributeList(_attributeMap,dstate->getAttributeList());
++        if (_changesOnly) applyChanges(_attributeMap,dstate->getAttributeList(),-1);
++        else applyAttributeList(_attributeMap,dstate->getAttributeList());
+
+         // Checking if there is no program on the stack or the program is not applied from the AttributeStack (StateSet core mechanism)
+         if (_shaderCompositionEnabled && (_lastAppliedProgramObject == 0 ||
+@@ -773,7 +992,8 @@
+     // apply all texture state and modes
+     unsigned int unit;
+     unsigned int unitMax = maximum(_textureModeMapList.size(),_textureAttributeMapList.size());
+-    for(unit=0;unit<unitMax;++unit)
++    if (_changesOnly) applyTextureChanges(StateSet::TextureModeList(), StateSet::TextureAttributeList());
++    else for(unit=0;unit<unitMax;++unit)
+     {
+         if (unit<_textureModeMapList.size()) applyModeMapOnTexUnit(unit,_textureModeMapList[unit]);
+         if (unit<_textureAttributeMapList.size()) applyAttributeMapOnTexUnit(unit,_textureAttributeMapList[unit]);
+@@ -781,12 +1001,14 @@
+
+     // go through all active OpenGL modes, enabling/disable where
+     // appropriate.
+-    applyModeMap(_modeMap);
++    if (_changesOnly) applyChanges(_modeMap,StateSet::ModeList(),-1);
++    else applyModeMap(_modeMap);
+
+     const Program::PerContextProgram* previousLastAppliedProgramObject = _lastAppliedProgramObject;
+
+     // go through all active StateAttribute's, applying where appropriate.
+-    applyAttributeMap(_attributeMap);
++    if (_changesOnly) applyChanges(_attributeMap,StateSet::AttributeList(),-1);
++    else applyAttributeMap(_attributeMap);
+
+     // Checking if there is no program on the stack or the program is not applied from the AttributeStack (StateSet core mechanism)
+     if (_shaderCompositionEnabled && (_lastAppliedProgramObject == 0 ||
+@@ -919,7 +1141,7 @@
+     ms.last_applied_value = value & StateAttribute::ON;
+
+     // will need to disable this mode on next apply so set it to changed.
+-    ms.changed = true;
++    modeMap.setChanged(mode, ms);
+ }
+
+ /** mode has been set externally, update state to reflect this setting.*/
+@@ -932,7 +1154,7 @@
+     ms.last_applied_value = !ms.last_applied_value;
+
+     // will need to disable this mode on next apply so set it to changed.
+-    ms.changed = true;
++    modeMap.setChanged(mode, ms);
+ }
+
+ /** attribute has been applied externally, update state to reflect this setting.*/
+@@ -945,7 +1167,7 @@
+         as.last_applied_attribute = attribute;
+
+         // will need to update this attribute on next apply so set it to changed.
+-        as.changed = true;
++        attributeMap.setChanged(attribute->getTypeMemberPair(), as);
+     }
+ }
+
+@@ -960,7 +1182,7 @@
+         attributeMap._dirty = true;
+
+         // will need to update this attribute on next apply so set it to changed.
+-        as.changed = true;
++        attributeMap.setChanged(itr->first, as);
+     }
+ }
+
+@@ -994,10 +1216,11 @@
+
+ void State::dirtyAllMaps()
+ {
+-    _modeMap._dirty = true;
+-    _attributeMap._dirty = true;
+-    for(unsigned int i=0; i<_textureModeMapList.size(); ++i) _textureModeMapList[i]._dirty = true;
+-    for(unsigned int i=0; i<_textureAttributeMapList.size(); ++i) _textureAttributeMapList[i]._dirty = true;
++    _changedUnits = ~0ull;
++    _modeMap._dirty = _modeMap._rescan = true;
++    _attributeMap._dirty = _attributeMap._rescan = true;
++    for(unsigned int i=0; i<_textureModeMapList.size(); ++i) _textureModeMapList[i]._dirty = _textureModeMapList[i]._rescan = true;
++    for(unsigned int i=0; i<_textureAttributeMapList.size(); ++i) _textureAttributeMapList[i]._dirty = _textureAttributeMapList[i]._rescan = true;
+ }
+
+ void State::dirtyAllModes()
+--- a/src/osgUtil/RenderStage.cpp
++++ b/src/osgUtil/RenderStage.cpp
+@@ -926,7 +926,9 @@
+     }
+
+     // do the drawing itself.
++    state.beginStage();
+     RenderBin::draw(renderInfo,previous);
++    state.endStage();
+
+
+     if(state.getCheckForGLErrors()!=osg::State::NEVER_CHECK_GL_ERRORS)
