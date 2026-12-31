@@ -5,8 +5,9 @@
 #    preprocessor; the old per-token strcat made every shader conversion
 #    quadratic and caused the shader freezes in game)
 #  - applies apply-dxt-pass.py (DXT textures stay compressed where the GPU reads
-#    them), apply-shader-cache.py (converted shaders kept between sessions) and
-#    apply-late-init.py (no hang on a black screen at the start)
+#    them), apply-shader-cache.py (converted shaders kept between sessions),
+#    apply-late-init.py (no hang on a black screen at the start) and
+#    apply-vertex-pool.py (static meshes in shared buffers)
 #  - rebuilds only gl4es (libGL.so) with the same ndk-build command as the
 #    CMake superbuild, so OpenMW/OSG are not touched
 #  - installs libGL.so into app/src/main/jniLibs and buildscripts/prefix and
@@ -33,6 +34,7 @@ python3 "$BS/patches/gl4es/apply-linear-preproc.py" "$SOURCE"
 python3 "$BS/patches/gl4es/apply-dxt-pass.py" "$SOURCE"
 python3 "$BS/patches/gl4es/apply-shader-cache.py" "$SOURCE"
 python3 "$BS/patches/gl4es/apply-late-init.py" "$SOURCE"
+python3 "$BS/patches/gl4es/apply-vertex-pool.py" "$SOURCE"
 grep -Fq 'OPENMW_ANDROID_GL4ES_LINEAR_PREPROC' "$SOURCE/src/gl/preproc.c" || exit 72
 grep -Fq 'strcat(ncode, tok.str);' "$SOURCE/src/gl/preproc.c" && exit 73
 
@@ -49,6 +51,7 @@ grep -aFq 'OpenMW-Android: linear shader preprocessor' "$BUILT" || exit 76
 grep -aFq 'Initialising gl4es' "$BUILT" || exit 77
 grep -aFq 'DXT textures are' "$BUILT" || exit 78
 grep -aFq 'gl4es.shadercache' "$BUILT" || exit 79
+grep -aFq 'Vertex pool' "$BUILT" || exit 80
 
 mkdir -p "$BS/prefix/arm64/lib" "$(dirname "$JNI")"
 cp -f "$BUILT" "$BS/prefix/arm64/lib/libGL.so"

@@ -119,7 +119,7 @@ failed" or as warnings repeated thousands of times.
 
 gl4es (libGL.so) patches are separate: `buildscripts/patches/gl4es/*.py` in the
 `PATCH_COMMAND` of the gl4es ExternalProject in `buildscripts/CMakeLists.txt`
-(`apply-powervr-packed-depth-stencil.py`, `apply-linear-preproc.py` and the three
+(`apply-powervr-packed-depth-stencil.py`, `apply-linear-preproc.py` and the four
 below). Rebuild them with `tools/build-gl4es-0523.sh` (direct ndk-build, OpenMW
 untouched).
 - `apply-dxt-pass.py`: DXT1/3/5 textures go to the driver compressed, with the
@@ -138,6 +138,19 @@ untouched).
 - `apply-late-init.py`: gl4es starts the driver in `JNI_OnLoad` instead of a library
   constructor. In the constructor it held the linker lock and now and then
   waited for ever for a driver thread: black screen at the start.
+- `apply-vertex-pool.py` (+ `vertexpool.c`, `vertexpool.h`): static meshes are drawn
+  from one shared vertex and index buffer with `glDrawElementsBaseVertex`, so the
+  driver does not rebuild the vertex state for every draw. Both stay mapped
+  (`GL_EXT_buffer_storage`); without that there is no pool, because uploads through
+  short mappings caused hitches at cell borders. At most 64 copies or 1 MB per
+  frame; the driver's own copy of a pooled mesh is released later. Takes 120 MB,
+  with less than 5 GB of reported memory 60 MB, below 3 GB it stays off. Skinned
+  meshes and particles go through a 16 MB ring instead of `glBufferSubData`.
+  logcat `LIBGL`: "Vertex pool open", "Vertex stream ring open" or "not used".
+  Only tested on Adreno, so other GPUs keep the old way unless `LIBGL_VERTEXPOOL=1`
+  and `LIBGL_STREAMRING=1` are in the environment line; `=0` switches them off.
+  gl4es does not see the buffer swap, so `apply-android-frame-hint.py` in
+  `openmw052/` reports it with `glHint`; without that both stay off.
 
 OpenSceneGraph and MyGUI (static, linked into libopenmw.so) patches are
 `buildscripts/patches/osg/*.patch` and `buildscripts/patches/mygui/*.py`; the
