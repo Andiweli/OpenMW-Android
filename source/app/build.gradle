@@ -498,6 +498,16 @@ tasks.register('verifyOpenMwPayload') {
             )
         }
 
+        // Without its entry in the launcher, users who update keep the old file.
+        if (!file('src/main/assets/libopenmw/resources/shaders/lib/water/rain_ripples.glsl').getText('UTF-8')
+                        .contains('OPENMW_ANDROID_052_CHEAPER_WATER') ||
+                !launcherMainActivity.contains('"shaders/lib/water/rain_ripples.glsl"')) {
+            throw new GradleException(
+                    'rain_ripples.glsl is not the Android version or is missing in ' +
+                    'syncAndroidShaderCompatibilityResources (MainActivity.kt).'
+            )
+        }
+
         def runtimePatcher = new File(project.rootDir, 'buildscripts/patches/openmw052/apply-android-runtime-baseline.py')
         def runtimePatcherText = runtimePatcher.isFile() ? runtimePatcher.getText('UTF-8') : ''
         if (!runtimePatcherText.contains('OPENMW_ANDROID_052_CPU_SUN_OCCLUSION') ||

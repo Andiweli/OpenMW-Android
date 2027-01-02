@@ -371,6 +371,14 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   `exp()` were missing. The formula in `fog.glsl` and its copy for post-processing
   shaders (`components/fx/pass.cpp`) no longer rely on it. Leaving the `max()` out on
   an Adreno gives the picture of the report.
+- `apply-android-cheaper-water.py` with `rain_ripples.glsl`: on an Adreno 830 the
+  length of the water shader costs time even where its code is skipped, so keep it
+  short and use loops. The rain ripples hash each drop once, without `pow()`, and their layers are a
+  loop: written out, two layers cost as much as five. Without rain the water uses a
+  second program (`@rainRipples` = 0, `water.cpp`); the first two frames with water use
+  the one with rain, so both are built before the rain starts. `rain_ripples.glsl`
+  replaces the original (checked by SHA-256) and is in the launcher's list of restored
+  files.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private

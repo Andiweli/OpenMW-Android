@@ -1445,6 +1445,7 @@ class MainActivity : AppCompatActivity() {
             "shaders/lib/core/fragment.h.glsl",
             "shaders/lib/light/bindings-legacy.glsl",
             "shaders/lib/light/util.glsl",
+            "shaders/lib/water/rain_ripples.glsl",
             // OPENMW_ANDROID_052_LUA_SCRIPT_SYNC: built-in Lua scripts changed by
             // apply-android-idle-scripts.py. Mods keep their own versions, because
             // those are in the data folders of the mods.
