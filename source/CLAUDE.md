@@ -39,7 +39,7 @@ owner keeps it locally as `E:\Development\Android\OpenMW\OpenMW-Android`.
 
 `app/build.gradle`: `openMwVersionCode` / `openMwAndroidVersionName`
 (lines ~11–12) **and** the identity check (lines ~149–151) must match, e.g.
-`5204` / `0.52.0-4`. Bump the version when a released version gets new
+`5205` / `0.52.0-5`. Bump the version when a released version gets new
 changes.
 
 ## Build gate (`verifyOpenMwPayload` in app/build.gradle)
@@ -379,6 +379,13 @@ link the helper shader objects, so all light/view helpers are inlined. New:
   the one with rain, so both are built before the rain starts. `rain_ripples.glsl`
   replaces the original (checked by SHA-256) and is in the launcher's list of restored
   files.
+  - Measured on a Retroid Pocket Flip 2 (Adreno 650, 1080p, shadows and OMWFX effects
+    on, average of two rounds each, 0.52.0-4 against 0.52.0-5): looking down at the sea
+    26 -> 33 fps in rain and 37 -> 42 in clear weather, canal in Vivec 36 -> 41 and
+    42 -> 46, Seyda Neen up to 6 % more, under water 6 to 10 %. Views without water are
+    unchanged.
+  - Versions before 0.52.0-5 do not restore `rain_ripples.glsl`. To measure an older
+    version after a newer one, put its original file into the user folder first.
 
 Shaders are read from the user folder at run time
 (`Android/data/<pkg>/files/OpenMW/resources/shaders`), not from the private
